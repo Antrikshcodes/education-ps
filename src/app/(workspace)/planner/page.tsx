@@ -8,7 +8,7 @@ export default function PlannerPage() {
     <>
       <PageHeader
         title="Study planner"
-        description="Preview a sample day. Scheduling and reminders are coming later."
+        description="Check off today’s sample tasks. Refreshing the page resets your plan."
       />
       <StudyPlan />
     </>
