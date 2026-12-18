@@ -1,0 +1,12 @@
+<svg viewBox="0 0 160 100" xmlns="http://www.w3.org/2000/svg" stroke="#278d84" fill="none" stroke-linejoin="round">
+ <defs>
+   <g id="layer">
+      <path d="M32 31 81 7 130 31v6L81 61 32 37Z" fill="#79c7bf"/>
+      <path d="M32 31 81 7 130 31 81 55Z" fill="#b4e7e0"/>
+      <path d="M81 55v6M44 25 93 49M56 19 105 43M69 13 118 37M44 37 93 13M56 43 105 19M69 49 118 25" opacity=".55"/>
+   </g>
+ </defs>
+ <path d="M8 76 73 44 149 81M8 50 86 12 157 47M16 20 142 82M18 87 152 21" stroke-dasharray="3 3"/>
+ <use href="#layer" y="32"/><use href="#layer" y="16"/><use href="#layer"/>
+ <g fill="#fff"><circle cx="8" cy="76" r="2"/><circle cx="149" cy="81" r="2"/><circle cx="152" cy="21" r="2"/><circle cx="16" cy="20" r="2"/></g>
+</svg>
