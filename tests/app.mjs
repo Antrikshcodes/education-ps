@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 
 // Run the production Next.js handler, including Proxy and Server Actions,
 // without listening on a port or connecting to a real Supabase project.
-export async function startApp({ claude, tutor, flashcards, planner } = {}) {
+export async function startApp({ claude, tutor, flashcards, planner, analytics } = {}) {
   process.env.NODE_ENV = "production";
   process.env.NEXT_TELEMETRY_DISABLED = "1";
   process.env.SITE_URL = "http://localhost:3000";
@@ -59,6 +59,26 @@ export async function startApp({ claude, tutor, flashcards, planner } = {}) {
     if (url.pathname.startsWith("/rest/")) {
       assert.ok(issued.has(req.headers.get("authorization")));
       assert.equal(req.headers.get("apikey"), process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+    }
+    if (url.pathname === "/rest/v1/rpc/learning_analytics") {
+      const { p_range } = await req.json();
+      if (analytics) return analytics(p_range, user);
+      const today = new Date().toISOString().slice(0, 10);
+      const start =
+        p_range === "all"
+          ? null
+          : new Date(Date.parse(today) - (Number(p_range) - 1) * 86400000)
+              .toISOString()
+              .slice(0, 10);
+      return Response.json({
+        zone: "UTC",
+        today,
+        start,
+        days: [],
+        topics: [],
+        performance: [],
+        decks: [],
+      });
     }
     if (planner && /^\/rest\/v1\/rpc\/(planner_|claim_planner)/.test(url.pathname))
       return planner(req, url.pathname.split("/").at(-1), user);

@@ -65,7 +65,11 @@ export async function Statistics({ preview = true }: { preview?: boolean }) {
     {
       label: "Topics Mastered",
       value: report ? String(report.topics.mastered) : "—",
-      detail: report ? report.topics.weak + " need revision" : "Analytics unavailable",
+      detail: !report
+        ? "Analytics unavailable"
+        : report.topics.items.length
+          ? report.topics.weak + " need revision"
+          : "No data yet",
     },
     {
       label: "Active Days",
