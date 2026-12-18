@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { student } from "@/lib/demo";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
 import { Brand } from "./brand";
@@ -27,7 +26,7 @@ const navigation = [
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
-export function Sidebar() {
+export function Sidebar({ name }: { name: string }) {
   const pathname = usePathname();
 
   return (
@@ -64,10 +63,10 @@ export function Sidebar() {
           className="flex items-center gap-2.5 rounded-lg p-2 transition-colors hover:bg-muted md:justify-center lg:justify-start"
           aria-label="Student profile and settings"
         >
-          <Avatar />
-          <div className="text-sm font-medium md:hidden lg:block">
-            {student.name}
-            <p className="text-xs leading-5 font-normal text-muted-foreground">Demo student</p>
+          <Avatar name={name} />
+          <div className="min-w-0 truncate text-sm font-medium md:hidden lg:block">
+            {name}
+            <p className="text-xs leading-5 font-normal text-muted-foreground">My account</p>
           </div>
           <ChevronRight className="ml-auto size-4 text-muted-foreground md:hidden lg:block" />
         </Link>

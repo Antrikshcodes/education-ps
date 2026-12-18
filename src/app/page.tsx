@@ -48,7 +48,7 @@ export default function Home() {
             <div className="mt-8 flex w-full flex-col gap-3 min-[480px]:w-auto min-[480px]:flex-row">
               <Button asChild size="lg" className="group">
                 <Link href="/dashboard">
-                  Explore dashboard{" "}
+                  Open dashboard{" "}
                   <ArrowRight className="size-[18px] transition-transform group-hover:translate-x-0.5" />
                 </Link>
               </Button>
@@ -69,7 +69,7 @@ export default function Home() {
           <Brand />
           <Button variant="link" asChild>
             <Link href="/dashboard">
-              View demo <ArrowRight />
+              Open dashboard <ArrowRight />
             </Link>
           </Button>
         </div>

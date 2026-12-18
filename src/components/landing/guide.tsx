@@ -19,7 +19,7 @@ const questions = [
   ],
   [
     "Do I need an account?",
-    "No. You can explore the preview without signing in. It uses sample data and doesn’t save study activity.",
+    "Yes. Sign in to see your workspace and save your profile. Study materials and activity are still examples.",
   ],
   [
     "What materials will Learnova support?",

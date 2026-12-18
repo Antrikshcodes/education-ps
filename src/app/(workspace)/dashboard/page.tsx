@@ -33,7 +33,7 @@ export default function DashboardPage() {
         </section>
       </div>
       <p className="text-center text-xs text-muted-foreground">
-        Demo workspace · Sample study data
+        Sample study data
       </p>
     </div>
   );

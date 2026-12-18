@@ -1,15 +1,15 @@
-import Image from "next/image";
-import { student } from "@/lib/demo";
-
-export function Avatar() {
+export function Avatar({ name }: { name: string }) {
+  const initials = name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => Array.from(part)[0])
+    .join("");
   return (
-    <Image
-      src={student.avatar}
-      unoptimized
-      width={36}
-      height={36}
-      className="size-9 shrink-0 rounded-full object-cover ring-1 ring-black/5"
-      alt=""
-    />
+    <span
+      aria-hidden="true"
+      className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-accent text-xs font-semibold text-accent-foreground ring-1 ring-black/5"
+    >
+      {initials.toUpperCase()}
+    </span>
   );
 }
