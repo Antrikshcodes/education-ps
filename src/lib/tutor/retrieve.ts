@@ -2,7 +2,7 @@ export type Passage = { id: number; page: number | null; text: string };
 type History = { role: string; content: string };
 
 const fillers = new Set(
-  "a an and are as at be by can could did do does for from give how i in is it its me of on or please should that the their them there these this to was what when where which who why with would you your explain example examples document pdf concept concepts important topic topics chapter teach simpler simply step beginner exam main like material about page pages more".split(
+  "a an and are as at be by can could did do does for from give how i in is it its me of on or please should that the their them there these this to was what when where which who why with would you your explain example examples document pdf concept concepts important topic topics chapter teach simpler simply step beginner exam main most like material about page pages more".split(
     " ",
   ),
 );
@@ -40,7 +40,7 @@ export function retrieve(
     }
   const requested = Number(question.match(/\b(?:page|p\.)\s*(\d+)\b/i)?.[1]);
   const frequency = new Map<string, number>();
-  const chunks = [];
+  const chunks: Array<Omit<Passage, "id"> & { matches: Map<string, number> }> = [];
   for (const page of pages) {
     const text = page.text.replace(/\s+/gu, " ").trim();
     for (let offset = 0; offset < text.length; offset += 1550) {
