@@ -34,3 +34,30 @@ export const studyWeek = [
 
 export const studyMinutes = studyWeek.reduce((sum, day) => sum + day.minutes, 0);
 export const studyTime = Math.floor(studyMinutes / 60) + "h " + (studyMinutes % 60) + "m";
+
+export const statistics = [
+  {
+    label: "Study Time",
+    value: studyTime,
+    detail: "Last 7 days",
+    trend: studyWeek.map(({ minutes }) => minutes),
+  },
+  {
+    label: "Topics Mastered",
+    value: "24",
+    detail: "+4 this week",
+    trend: [20, 20, 21, 22, 22, 23, 24],
+  },
+  {
+    label: "Current Streak",
+    value: "7 days",
+    detail: "Personal best",
+    trend: [1, 2, 3, 4, 5, 6, 7],
+  },
+  {
+    label: "Average Quiz Score",
+    value: "86%",
+    detail: "+5 pts this week",
+    trend: [81, 83, 82, 84, 86, 85, 86],
+  },
+] as const;
