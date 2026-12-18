@@ -1,25 +1,22 @@
-import { Brand } from "@/components/layout/brand";
-import { MobileMenu } from "@/components/layout/mobile-menu";
+import { PlanProvider } from "@/components/dashboard/plan-provider";
 import { Sidebar } from "@/components/layout/sidebar";
+import { WorkspaceHeader } from "@/components/layout/workspace-header";
 
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-dvh bg-muted md:grid md:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-dvh overflow-y-auto border-r bg-background px-5 py-7 md:block">
+    <div className="min-h-dvh bg-[#faf9f7] md:grid md:grid-cols-[4.75rem_minmax(0,1fr)] lg:grid-cols-[13.5rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]">
+      <aside className="sticky top-0 hidden h-dvh overflow-y-auto border-r bg-background px-3 pt-5 pb-4 md:block lg:px-4">
         <Sidebar />
       </aside>
-      <div className="flex items-center justify-between border-b bg-background px-5 py-3 md:hidden">
-        <Brand />
-        <MobileMenu>
-          <Sidebar />
-        </MobileMenu>
+      <div className="min-w-0">
+        <WorkspaceHeader />
+        <main
+          id="main"
+          className="mx-auto w-full max-w-[85rem] px-4 py-5 sm:px-6 sm:py-6 xl:px-9 xl:py-7"
+        >
+          <PlanProvider>{children}</PlanProvider>
+        </main>
       </div>
-      <main
-        id="main"
-        className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:px-10 lg:py-12 xl:px-14"
-      >
-        {children}
-      </main>
     </div>
   );
 }
