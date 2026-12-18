@@ -84,8 +84,9 @@ Vercel is the intended deployment target. Use this repository as the project roo
 ## Roadmap
 
 1. **Foundation** — App Router, design system, navigation and sample workspace.
-2. **Accounts and library** — Supabase Auth, ownership policies, database and private file storage.
-3. **Document processing** — PDF ingestion, extraction and source references.
-4. **Personalized study** — Server-side Claude API integration for grounded notes and tutoring.
-5. **Practice and planning** — Flashcards, quizzes, scheduled review and progress tracking.
-6. **Release** — Accessibility review, integration tests, performance checks and Vercel deployment.
+2. **Dashboard and navigation** — Responsive sample workspace, study plan interactions and material previews.
+3. **Accounts and library** — Supabase Auth, ownership policies, database and private file storage.
+4. **Document processing** — PDF ingestion, extraction and source references.
+5. **Personalized study** — Server-side Claude API integration for grounded notes and tutoring.
+6. **Practice and planning** — Flashcards, quizzes, scheduled review and progress tracking.
+7. **Release** — Accessibility review, integration tests, performance checks and Vercel deployment.
