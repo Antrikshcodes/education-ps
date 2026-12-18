@@ -37,6 +37,7 @@ test("private PDF migration restricts objects, text and pipeline writes across t
     "20261219000300_study_notes",
     "20261219000400_document_tutor",
     "20261219000500_quiz_assessment",
+    "20261219000600_flashcard_decks",
   ]) {
     await db.exec(readFileSync("supabase/migrations/" + name + ".sql", "utf8"));
   }
