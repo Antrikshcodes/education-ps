@@ -2,9 +2,9 @@
 
 Learnova aims to help students turn their own course materials into a study routine. The planned workflow connects PDF readings to personalized notes, tutoring, recall practice and progress tracking.
 
-## Phase 5 scope
+## Phase 6 scope
 
-The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. Students can generate, save and reopen Claude study notes for their own processed PDFs. Tutoring, quiz generation and activity tracking remain future work.
+The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. Students can generate, save and reopen Claude study notes for their own processed PDFs. Students can also ask a document-grounded tutor questions and resume saved conversations. Quiz generation and activity tracking remain future work.
 
 | Route | Current behavior |
 | --- | --- |
@@ -20,7 +20,9 @@ The landing page is public. Workspace routes require a verified Supabase session
 | `/library/[slug]/notes` | Private notes workspace, four styles, topic navigation, page references and saved versions |
 | `/api/documents/[id]/notes` | Authenticated generation, saving and retrieval |
 | `/planner`, `/analytics` | Sample tasks shared with the preview dashboard and an example week of activity |
-| `/ai-tutor`, `/flashcards` | Preview pages with links to sample content |
+| `/ai-tutor`, `/ai-tutor?document=<uuid>` | PDF selection, tutor history, conversation, source excerpts and follow-ups |
+| `/api/tutor` | Private library, sessions, transcript retrieval and streamed questions |
+| `/flashcards` | Preview page with links to sample content |
 
 Use Control+K or Command+K to focus sample search. Enter opens the first match, the arrow keys move between results and Escape dismisses the list. Notifications and material actions open keyboard-accessible popovers.
 
@@ -42,13 +44,14 @@ Open [the local application](http://localhost:3000). The landing page and automa
 ### Connect a Supabase project
 
 1. Choose a Supabase project. Enable email and password sign-in in Authentication. Enable email confirmation for verified addresses.
-2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. Skip every migration already applied. A project up to date with Phase 4 needs only the fourth migration. Review any local schema changes first.
+2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. Skip every migration already applied. A project up to date with Phase 5 needs only the fifth migration. Review any local schema changes first.
    - [20261218000100_learning_foundation.sql](supabase/migrations/20261218000100_learning_foundation.sql) creates the original tables, profile trigger and initial policies.
    - [20261219000100_profiles_and_study_records.sql](supabase/migrations/20261219000100_profiles_and_study_records.sql) upgrades the schema in one transaction. It renames `profiles.display_name` to `full_name`, renames `notes` to `study_notes`, and moves existing `tutor_messages` into `chat_messages` with one session per owner and document. Existing filenames are derived from paths. Unknown byte counts stay null. The old column and table names are retired, so coordinate the app and SQL upgrade.
    - [20261219000200_private_pdf_library.sql](supabase/migrations/20261219000200_private_pdf_library.sql) adds extraction fields, creates the private bucket, protects Storage and restricts document writes. Run this migration with a Supabase project administrator role that can create policies on `storage.objects`. Check Storage after applying it. The `learnova-documents` bucket should be private, accept only `application/pdf`, and have a limit of 20 MiB. The project-wide upload limit must also allow 20 MiB.
    - [20261219000300_study_notes.sql](supabase/migrations/20261219000300_study_notes.sql) adds a constrained style to study notes and a protected generation quota. Legacy notes with null style stay intact and are excluded from the structured viewer.
+   - [20261219000400_document_tutor.sql](supabase/migrations/20261219000400_document_tutor.sql) adds chat references, a tutor usage counter and functions for usage and atomic turn storage. Existing RLS remains enabled.
 3. Under Authentication → URL Configuration, use `http://localhost:3000` as the development Site URL. Allow `http://localhost:3000/auth/callback` as an exact redirect URL. For deployment use the HTTPS app origin and its matching callback. Keep the standard Supabase confirmation URL in both signup and password recovery email templates.
-4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that all four migrations succeeded.
+4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that all five migrations succeeded.
 5. Visit `/signup` with a test account. Open the email in the same browser, change your profile name and reload. Sign out, open a protected reading URL, and sign in to check the return path. From sign-in, use **Forgot password?**, follow the latest link in the same browser, set a new password and sign back in. Use a separate browser session to check isolation with another account.
 
 | Variable | Purpose |
@@ -58,7 +61,7 @@ Open [the local application](http://localhost:3000). The landing page and automa
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Legacy alternative to the publishable key. Leave empty on new projects. |
 | `SITE_URL` | Trusted app origin for email links and cookie security. Use `http://localhost:3000` locally and an HTTPS origin in production. Required outside development. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Required server-only secret for PDF creation, extraction writes and deletion. Use a Supabase secret key or a legacy service_role key from the same project. Store it only in the server environment or ignored .env.local. Never paste secrets into chat or commit them. |
-| `ANTHROPIC_API_KEY` | Private Anthropic API key for generating study notes. Server only. |
+| `ANTHROPIC_API_KEY` | Private Anthropic API key for study notes and tutoring. Server only. |
 | `ANTHROPIC_MODEL` | Model ID for Claude structured output. Set on the server alongside the key. |
 
 ### Authentication and sessions
@@ -75,7 +78,8 @@ Next.js Proxy refreshes and verifies cookies via Supabase Auth, forwards replace
 | `documents` | Owner, title, original filename, MIME type, byte size, private path, status, page count, extracted text, processing error, subject, progress and timestamps |
 | `study_notes` | Owner, document, notes title, style, validated JSON in the existing text content column and timestamps |
 | `notes_generation_limits` | One private usage window per account, removed when the profile is deleted |
-| `chat_sessions`, `chat_messages` | A titled conversation for one document and its ordered messages with role and content |
+| `chat_sessions`, `chat_messages` | A titled conversation for one document and its ordered messages with role, content and source excerpts |
+| `tutor_usage` | Private per-account question counter, removed on profile deletion |
 | `quiz_sessions` | Document, title, number of correct answers and positive question count. A null score means incomplete. |
 | `topic_progress` | Unique topic per owner and document, mastery from 0 to 100 and last study time |
 | `quizzes`, `quiz_attempts`, `flashcards`, `study_tasks`, `study_sessions` | Existing question sets, attempts, review and planner foundations retained for later phases |
@@ -118,6 +122,29 @@ The official Anthropic SDK requests structured JSON. Prompts treat PDF contents 
 
 For live verification, use a small non-sensitive PDF and a longer chapter. Check all four styles, compare quotes with the linked pages, save two versions and reopen them after a new login. Use a second account to confirm that the first account’s notes URL and API are inaccessible.
 
+### Document-grounded AI Tutor
+
+Phase 6 replaces the tutor preview with a private workspace. After applying the fifth migration, use **Ask AI Tutor** on a ready PDF or choose a PDF at `/ai-tutor`. Pick a starter or type a question. Enter submits and Shift+Enter inserts a line break. Ask follow-ups for a simpler explanation, a worked example from the material, a step-by-step explanation or exam revision. Expand the source excerpts to check the answer in the page reader.
+
+**New session** starts with a blank conversation. After a complete reply, the first 80 characters of the question become the session title. History is grouped by the selected PDF and collapses on small screens. Open any previous session to resume. **Stop** cancels the browser request and signals the server to abort Claude. The composer retains failed questions for editing or retry. If the connection fails around the final database commit, check history before retrying. Deleting the PDF removes its conversations.
+
+#### API and persistence
+
+- GET `/api/tutor` lists 30 ready PDFs at a time. Add `?document=<uuid>` for 20 recent sessions for that PDF. Add `&session=<uuid>` for 30 messages, returned in reading order starting with the most recent batch. Each list accepts a nonnegative `offset`. The initial workspace uses the same server queries.
+- POST `/api/tutor` accepts JSON with `document`, `session`, `previous` and `question`. Use null for both session and previous on the first question. On resumption supply the session UUID and latest message UUID. The server validates the origin, session, UUIDs, PDF readiness, ownership, parent relationship and conversation version. It limits requests to 16 KiB and questions to 2,000 characters. API responses are private and uncached.
+- The endpoint sends newline-delimited JSON. Each `paragraph` is provisional. A final `done` includes the session ID and saved answer. A stream error or missing completion event means the client must not assume success. Provider and database diagnostics are kept out of responses.
+- The additive migration stores citations in `chat_messages.sources`. The security-invoker function `save_tutor_turn` uses the signed-in role, existing RLS and composite ownership keys. It locks the session, checks the previous message again, creates a session if necessary, writes both messages in order and touches the session timestamp in one transaction. Canceled or invalid generations leave no partial pair. Existing owner-editable chat data remains untrusted.
+- A separate `claim_tutor_question` function uses only the verified database identity and a fixed search path to enforce 20 attempts per account per ten-minute window. Clients cannot edit the counter. Retries count as new attempts. The tutor never uses the service role.
+
+#### Retrieval, streaming and limits
+
+1. Split the private extracted text at the PDF worker’s page separators, retaining the original indexes of nonempty pages. Normalize whitespace and create overlapping 1,750-character passages with a 200-character overlap. Rank matches using term rarity and capped frequency. Explicit page requests receive priority. Short follow-ups draw lower-weight terms from up to four recent messages. Include neighbors when possible. Broad questions without matches sample across the reading.
+2. The server sends the title, up to eight passages, the current question and up to six messages of 700 characters each to Anthropic. Use PDFs you have permission to share. The tutor uses the same server settings and SDK as notes. Each answer is limited to 2,400 output tokens and an 80-second generation deadline. The route declares a 100-second duration. Streaming requires a host that forwards chunks without buffering.
+3. The system prompt treats the PDF, title and history as untrusted. Claude produces structured paragraphs with passage IDs and supporting quotes. The server checks the passage and exact quote before forwarding a paragraph, validates the complete JSON with Zod and requires a normal stream end before saving. It derives page links from the extraction metadata and shows excerpts alone if the page count is unavailable or inconsistent. Saved citations are checked again on retrieval. Restricted Markdown excludes model-supplied HTML, images and links.
+4. If the passages are insufficient, the tutor explicitly says so and provides no invented citations. Retrieval scans the extracted text per turn. Keyword ranking can miss synonyms, formulas or information spread across pages. Overview prompts sample long documents. Verified quotes establish that the words exist in the PDF but cannot guarantee a correct interpretation. Only extracted text is searchable. No OCR, embeddings or vector store are used.
+
+For live testing, configure the same Claude model as notes and check that the hosting environment supports streaming. With a non-sensitive PDF, ask a specific question, expand its sources, send a follow-up, start another session, sign back in and reopen both conversations. Stop a response and check for partial messages. Verify that a second account cannot open either the PDF or chat. Check the history panel and composer on a narrow screen.
+
 ### Verification
 
 Before committing, run the checks in order.
@@ -129,7 +156,7 @@ npm run build
 npm test
 ```
 
-The route tests exercise the built Next.js request handler, proxy, server actions and callback in memory with simulated Auth and profile responses. They also verify page structure, navigation, sample data, cookie rotation, redirect destinations and access denial. The upload tests use real PDF bytes and the production worker with simulated Auth, PostgREST and Storage responses. The notes tests run the official SDK against simulated Claude responses, including malformed output, insufficient material, timeouts and throttling. PGlite runs the migrations with simulated Supabase roles, Storage tables and two users to check upgrades, isolation, restricted writes and cascades. No live accounts, network access or credentials are needed for the tests. Verify real email delivery and browser interactions separately. Use `npm start` after building to serve the production version.
+The route tests exercise the built Next.js request handler, proxy, server actions and callback in memory with simulated Auth and profile responses. They also verify page structure, navigation, sample data, cookie rotation, redirect destinations and access denial. The upload tests use real PDF bytes and the production worker with simulated Auth, PostgREST and Storage responses. The notes tests run the official SDK against simulated Claude responses, including malformed output, insufficient material, timeouts and throttling. Tutor tests also cover retrieval across 480 pages, blank and unknown pages, authenticated question flows, simulated Claude streams, interrupted replies, cancellation, session resumption and invalid references. PGlite runs the migrations with simulated Supabase roles, Storage tables and two users to check upgrades, isolation, restricted writes and cascades. No live accounts, network access or credentials are needed for the tests. Verify real email delivery and browser interactions separately. Use `npm start` after building to serve the production version.
 
 For live verification, use two test accounts. Upload a small text PDF and a textless PDF, check their statuses and count, compare page text and test downloading. Confirm the second account cannot list, open, sign or delete the first account’s files. Delete a test PDF and verify its object and database row are gone. Check the 20 MiB boundary through the actual deployment.
 
@@ -149,6 +176,8 @@ The workspace layout keeps task state in a small React context. Client component
 | `src/app/(workspace)/` | Shared application layout and workspace routes including sample reading pages |
 | `src/app/api/documents/` | Authenticated upload, signed downloads, deletion and study notes API |
 | `src/lib/ai/`, `src/lib/notes/` | Claude SDK, prompts, evidence checks, chunking and Zod schemas |
+| `src/app/api/tutor/`, `src/lib/tutor/` | Tutor API, private queries, ranking, grounded responses and browser stream decoder |
+| `src/components/tutor/` | PDF selection, transcript, history, starter questions and composer |
 | `src/components/notes/` | Style selector, version history, Markdown reader and topic navigation |
 | `src/components/library/` | Drop zone, document list, reader and actions |
 | `src/lib/documents/`, `workers/pdf.mts` | Shared validation, private writer, worker limits and PDF.js extraction |
@@ -192,5 +221,6 @@ Vercel is the intended deployment target. Use this repository as the project roo
 3. **Accounts and database** — Supabase Auth, password recovery, user profiles, personal dashboard, database and ownership policies.
 4. **Document processing** — Private file storage, PDF ingestion, extraction and source references.
 5. **Study notes** — Claude generation, source quotes, four styles and version history.
-6. **Tutoring, practice and planning** — Document-grounded tutoring, flashcards, quizzes, scheduled review and progress tracking.
-7. **Release** — Accessibility review, integration tests, performance checks and Vercel deployment.
+6. **AI Tutor** — PDF-based tutoring, streamed replies, verified excerpts and conversation history.
+7. **Future practice and planning** — Flashcards, quizzes, scheduled review and progress tracking.
+8. **Future release** — Accessibility review, integration tests, performance checks and Vercel deployment.
