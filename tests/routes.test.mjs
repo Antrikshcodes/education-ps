@@ -59,3 +59,19 @@ for (const page of pages) {
     }
   });
 }
+
+test("dashboard actions lead to readings and the library", () => {
+  const html = markup("/dashboard");
+  const actions = [...html.matchAll(/<a\b([^>]*)>(.*?)<\/a>/gs)].map(([, attributes, label]) => ({
+    target: attributes.match(/href="([^"]+)"/)?.[1],
+    label: label.replace(/<[^>]+>/g, "").trim(),
+  }));
+  const resume = actions.filter(({ label }) => label.startsWith("Continue"));
+  assert.equal(resume.length, 3);
+  assert.equal(new Set(resume.map((a) => a.target)).size, 2);
+  for (const action of resume) assert.ok(readings.includes(action.target));
+  assert.equal(actions.find(({ label }) => label === "Upload Material")?.target, "/library");
+  assert.equal(html.match(/aria-label="Actions for /g)?.length, 3);
+  for (const name of ["Study Time", "Topics Mastered", "Current Streak", "Average Quiz Score"])
+    assert.ok(html.includes(name));
+});
