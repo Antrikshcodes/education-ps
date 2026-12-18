@@ -195,3 +195,70 @@ test("missing key, quota, provider failure and invalid generations save nothing"
   fault = "";
   assert.equal(decks.length, size);
 });
+
+test("protected reader, dashboard, library, due sessions and read-only browsing render saved data", async () => {
+  const result = await read(post(generate));
+  const { id } = await read(post({ action: "save", ...result, title: "Quick revision" }));
+  const path = "/flashcards/" + id;
+  for (const page of [path, "/flashcards/due"]) {
+    const signedOut = await request(page);
+    assert.equal(signedOut.status, 303);
+    assert.equal(signedOut.location, "/login?next=" + encodeURIComponent(page));
+  }
+  async function page(url) {
+    const res = await request(url, { cookie });
+    assert.equal(res.status, 200);
+    const html = res.html
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "")
+      .replaceAll("<!-- -->", "");
+    assert.ok(!html.includes(process.env.SUPABASE_SERVICE_ROLE_KEY));
+    assert.ok(!html.includes(process.env.ANTHROPIC_API_KEY));
+    return html;
+  }
+  assert.ok((await page("/library/" + document)).includes("/flashcards?document=" + document));
+  const library = await page("/flashcards?document=" + document);
+  for (const word of [
+    "Quick revision",
+    "Generate flashcards",
+    "Specific topic or chapter",
+    "Most due",
+    "Search decks or PDFs",
+    path,
+  ])
+    assert.ok(library.includes(word), word);
+  assert.ok(!library.includes(quote));
+  const home = await page("/dashboard");
+  assert.ok(home.includes("Review due cards"));
+  assert.ok(home.includes("cards · ") && home.includes("mastered"));
+  const session = await page(path);
+  for (const word of [
+    "Quick revision",
+    "Heat transfer 0",
+    "Reveal answer",
+    "Again",
+    "Hard",
+    "Good",
+    "Easy",
+    "1 of 10",
+  ])
+    assert.ok(session.includes(word), word);
+  assert.ok((await page("/flashcards/due")).includes("Due today"));
+  await read(
+    post({
+      action: "rate",
+      deck: id,
+      card: result.preview.cards[0].id,
+      rating: "easy",
+      expected: 0,
+    }),
+  );
+  const resume = await page(path);
+  assert.ok(resume.includes("1 of 9"));
+  assert.ok(!resume.includes("Heat transfer 0"));
+  const browse = await page(path + "?browse=1");
+  assert.ok(browse.includes("Browse mode") && browse.includes("Heat transfer 0"));
+  assert.ok(!browse.includes("I understood"));
+  await read(post({ action: "delete", deck: id }));
+  assert.equal((await request(url + "?deck=" + id, { cookie })).status, 404);
+  assert.ok(!(await page("/flashcards")).includes("Quick revision"));
+});
