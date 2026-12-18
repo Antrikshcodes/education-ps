@@ -2,9 +2,9 @@
 
 Learnova aims to help students turn their own course materials into a study routine. The planned workflow connects PDF readings to personalized notes, tutoring, recall practice and progress tracking.
 
-## Phase 9 scope
+## Phase 10 scope
 
-The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. Students can generate, save and reopen Claude study notes for their own processed PDFs. Students can also ask a document-grounded tutor questions and resume saved conversations. Students can generate quizzes, save drafts, submit for objective scoring and review source evidence. Students can also generate flashcard decks from PDFs, review due cards and track mastery. Personal plans connect subjects, deadlines, scheduled work and timed study sessions. Advanced activity tracking remains future work.
+The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. Students can generate, save and reopen Claude study notes for their own processed PDFs. Students can also ask a document-grounded tutor questions and resume saved conversations. Students can generate quizzes, save drafts, submit for objective scoring and review source evidence. Students can also generate flashcard decks from PDFs, review due cards and track mastery. Personal plans connect subjects, deadlines, scheduled work and timed study sessions. Analytics combines timed activity, quiz results, flashcard reviews and planner goals into a private report.
 
 | Route | Current behavior |
 | --- | --- |
@@ -14,14 +14,15 @@ The landing page is public. Workspace routes require a verified Supabase session
 | `/auth/callback` | Exchanges a confirmation or recovery code for a cookie-backed session |
 | `/reset-password` | Requires a verified session, validates matching passwords and requests global sign-out on success |
 | `/settings` | Signed-in email, editable profile name and local sign-out |
-| `/dashboard` | Account name, avatar or initials, recent and in-progress document summaries, recent quizzes, latest percentage, completed count, flashcard activity and daily study progress |
+| `/dashboard` | Account name, avatar or initials, recent and in-progress document summaries, recent quizzes, latest percentage, completed count, flashcard activity, daily study progress and seven-day analytics |
 | `/dashboard?preview=1` | Phase 2 sample dashboard with four statistics, two readings, shared checklist, materials and activity chart |
 | `/library`, `/library/[slug]` | Private PDF upload, paginated document list, text reader, download and confirmed delete. The five searchable sample readings stay separate. |
 | `/library/[slug]/notes` | Private notes workspace, four styles, topic navigation, page references and saved versions |
 | `/api/documents/[id]/notes` | Authenticated generation, saving and retrieval |
 | `/planner`, `/planner?task=<uuid>` | Personal calendar, plan creation, task details, daily study goals, scheduling and timer |
 | `/api/planner` | Authenticated snapshots, task changes, schedule proposals, confirmation and timer transitions |
-| `/analytics` | Example week of activity |
+| `/analytics` | Private learning analytics, four date ranges, topic evidence and study insights |
+| `/api/analytics` | Read-only aggregated report for the authenticated account |
 | `/ai-tutor`, `/ai-tutor?document=<uuid>` | PDF selection, tutor history, conversation, source excerpts and follow-ups |
 | `/api/tutor` | Private library, sessions, transcript retrieval and streamed questions |
 | `/quizzes`, `/quizzes/[id]` | PDF quiz configuration, attempt history, runner and review |
@@ -50,7 +51,7 @@ Open [the local application](http://localhost:3000). The landing page and automa
 ### Connect a Supabase project
 
 1. Choose a Supabase project. Enable email and password sign-in in Authentication. Enable email confirmation for verified addresses.
-2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. Skip every migration already applied. A project up to date with Phase 8 needs only migrations nine through twelve. Review any local schema changes first.
+2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. Skip every migration already applied. A project up to date with Phase 9 needs only migration thirteen. Review any local schema changes first.
    - [20261218000100_learning_foundation.sql](supabase/migrations/20261218000100_learning_foundation.sql) creates the original tables, profile trigger and initial policies.
    - [20261219000100_profiles_and_study_records.sql](supabase/migrations/20261219000100_profiles_and_study_records.sql) upgrades the schema in one transaction. It renames `profiles.display_name` to `full_name`, renames `notes` to `study_notes`, and moves existing `tutor_messages` into `chat_messages` with one session per owner and document. Existing filenames are derived from paths. Unknown byte counts stay null. The old column and table names are retired, so coordinate the app and SQL upgrade.
    - [20261219000200_private_pdf_library.sql](supabase/migrations/20261219000200_private_pdf_library.sql) adds extraction fields, creates the private bucket, protects Storage and restricts document writes. Run this migration with a Supabase project administrator role that can create policies on `storage.objects`. Check Storage after applying it. The `learnova-documents` bucket should be private, accept only `application/pdf`, and have a limit of 20 MiB. The project-wide upload limit must also allow 20 MiB.
@@ -63,8 +64,9 @@ Open [the local application](http://localhost:3000). The landing page and automa
    - [20261219000900_study_timer.sql](supabase/migrations/20261219000900_study_timer.sql) adds the server timer transition function.
    - [20261219001000_planner_writes.sql](supabase/migrations/20261219001000_planner_writes.sql) adds the transactional write function and overlap checks.
    - [20261219001100_planner_context.sql](supabase/migrations/20261219001100_planner_context.sql) adds scheduling context and usage limits.
+   - [20261219001200_learning_analytics.sql](supabase/migrations/20261219001200_learning_analytics.sql) adds owner-scoped aggregate functions and three partial indexes. No records need to be backfilled.
 3. Under Authentication → URL Configuration, use `http://localhost:3000` as the development Site URL. Allow `http://localhost:3000/auth/callback` as an exact redirect URL. For deployment use the HTTPS app origin and its matching callback. Keep the standard Supabase confirmation URL in both signup and password recovery email templates.
-4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that all twelve migrations succeeded.
+4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that all thirteen migrations succeeded.
 5. Visit `/signup` with a test account. Open the email in the same browser, change your profile name and reload. Sign out, open a protected reading URL, and sign in to check the return path. From sign-in, use **Forgot password?**, follow the latest link in the same browser, set a new password and sign back in. Use a separate browser session to check isolation with another account.
 
 | Variable | Purpose |
@@ -244,7 +246,7 @@ Due today includes cards already due at query time. Previously reviewed cards co
 
 The Node tests cover input validation, a real PDF fixture, simulated Claude and Supabase calls, multi-batch generation, invalid quotes, quota errors, preview tampering, protected pages, browsing and resumption. Local PostgreSQL tests exercise legacy upgrades, atomic saves, all ratings, due order, mastery and lapses, stale writes, cascades and two-account isolation. For live verification, use two accounts with different PDFs. Check the source links, retry and resume a review, confirm the second account cannot access or rate the first account’s cards, and exercise the controls on mobile and desktop.
 
-Exact quote checks establish source presence. They cannot prove that the model interpreted the passage correctly or detect every paraphrased duplicate. Large PDFs are sampled and topic search uses keywords. A narrow source may support fewer cards than requested. No OCR, automated reminders or advanced analytics are included.
+Exact quote checks establish source presence. They cannot prove that the model interpreted the passage correctly or detect every paraphrased duplicate. Large PDFs are sampled and topic search uses keywords. A narrow source may support fewer cards than requested. OCR and automated reminders remain outside scope.
 
 ### Smart study planner
 
@@ -293,7 +295,49 @@ The configurable timer tracks active time toward a 5–240 minute goal. PostgreS
 
 Run the full checks below. The planner tests exercise the production Next.js handler with simulated authentication and Claude responses backed by local PostgreSQL, plus schema, DST, ownership, transaction, conflict, review and duration tests. For hosted verification use two accounts, create different plans, reject cross-owner access, check an AI preview, discard and then apply proposals, test simultaneous edits, and reload a running and paused session. Check the compact calendar on a phone and keyboard focus on desktop.
 
-The MVP loads the personal calendar in one snapshot. Refresh to retrieve changes from another tab. Matching by subject and topic can miss relevant resources. Only one calendar timezone and same-day study windows are supported. Plan availability is fixed at creation. Tasks remain editable within those bounds. An expired plan needs a new plan for future work. Automatic Pomodoro cycles, recurring events, reminders and advanced analytics are outside this implementation.
+The MVP loads the personal calendar in one snapshot. Refresh to retrieve changes from another tab. Matching by subject and topic can miss relevant resources. Only one calendar timezone and same-day study windows are supported. Plan availability is fixed at creation. Tasks remain editable within those bounds. An expired plan needs a new plan for future work. Automatic Pomodoro cycles, recurring events and reminders are outside this implementation.
+
+### Learning analytics and performance insights
+
+Phase 10 replaces sample data at `/analytics` with the student’s own activity. The personal dashboard shows the last seven days of timed study, mastered topics, topics needing revision and active days. The latest submitted quiz stays visible independently of that period. The sample dashboard still uses its original examples.
+
+**Setup and routes**
+
+On a Phase 9 database, apply migration thirteen once. The report uses the existing authenticated Supabase client and requires no new environment variables, service key or AI provider. The site still needs its normal Supabase public configuration and site origin. Configure the server key separately for earlier features that write study records.
+
+`/analytics?range=7`, `30`, `90` or `all` selects the report. The default is seven days. GET `/api/analytics` accepts the same optional range parameter. Unknown, duplicate or unsupported API filters return 400. A missing login returns 401. Query failures produce an unavailable state distinct from an empty report. API responses are private and uncached.
+
+**Architecture and privacy**
+
+The page and API share a server-only report module. PostgreSQL aggregates daily activity, quiz performance by document and day, topic evidence and deck totals. TypeScript validates the returned shape with Zod, computes metrics and generates deterministic insights. React deduplicates the seven-day query within a dashboard render. No analytics table, third-party chart dependency or model invocation is needed.
+
+The `learning_analytics` function runs as the caller under RLS. It derives the account from `auth.uid()`. One narrowly scoped security-definer function, `analytics_quiz_topics`, reads protected answer columns only for that account’s submitted, scored attempts. It fixes the search path and returns aggregated topic counts and timestamps. Anonymous and public execution are revoked. The browser receives no exam keys, question text, notes, raw study records, service credentials or other users’ data. The caller cannot submit a user ID, duration, score or mastery value.
+
+**Definitions**
+
+| Metric | Calculation |
+| --- | --- |
+| Date window | Inclusive local calendar days ending today in the planner timezone, falling back to UTC. All time begins on the first retained day with activity or scheduled work. Event cutoffs use the database clock. |
+| Study time and sessions | Sum active milliseconds and count finished timer rows by local finish date. Paused time, running timers, future completions and legacy rows without a verified finish state do not count. A session crossing midnight belongs to its finish day. |
+| Active days and consistency | Count distinct local dates with positive timed study, a submitted quiz, a review event or a completed task. Divide by the calendar days in the window and round to a percentage. No daily records gives no consistency estimate. |
+| Goals | Sum scheduled task minutes, excluding skipped tasks, through the end of today. Completed planned minutes divided by planned minutes gives goal progress. Today and Monday through today are shown separately. Actual timed study is independent. An empty plan has no percentage. |
+| Quiz performance | Each completed Phase 7 attempt contributes its persisted database percentage once, including retakes. Average is the rounded sum divided by attempt count. Highest and lowest are individual scores. Drafts and future submissions are excluded. Change is the difference between average scores on the first and last quiz days in the window. At least two quiz days are required. |
+| Flashcards | Review events are counted once each. Distinct reviewed cards use only the latest event per card in the period. Current deck totals, mastered stage and due workload are snapshots independent of the filter. Due means deadline at or before now. Later today and the next seven local dates are separate future buckets. |
+| Topic mastery | Group normalized topic names by source document, or by subject for tasks without a document. Divide correct quiz answers plus latest Good or Easy card ratings by the number of scored questions plus distinct reviewed cards. Unanswered questions count as misses. No task completion or editable progress score can award mastery. |
+
+**Evidence thresholds**
+
+Unstarted pending work alone is **Not started**. Other topics with fewer than five scored questions and distinct cards combined show **Insufficient data**. With five or more observations, the unrounded success rate gives **Mastered** at 85% or higher, **Strong** from 70% to below 85%, or **Needs revision** below 70%. Last studied uses the latest quiz, review or completed-task date in the range. An editable topic progress date is labeled separately. These categories summarize recorded practice and do not predict exam results.
+
+**Charts, performance and limits**
+
+Charts use semantic HTML, CSS and SVG. The daily series has at most 30 equal-width date groups, with a potentially shorter final group. Counts and durations sum within a group. Quiz scores use attempt-weighted averages, with no value on dates without a quiz. Hover, focus or select a group to see its value. Expand Daily values for paginated rows on recorded dates. Weekday bars show totals for the selected period. Indexes support account and timestamp filtering on completed sessions, submitted quizzes and completed tasks. Existing review and calendar indexes are reused.
+
+Historical reports reflect retained records and current document labels. Deleting a deck removes its review history. Deleting a task preserves its finished session but removes that task from goals. Planner topics without document links remain separate from same-named PDF topics. The all-time report can grow with the number of distinct dates, topics and documents. Reload to include newer activity.
+
+**Verification**
+
+After the production build, run `node --test tests/analytics.test.mjs tests/analytics-db.test.mjs` or the full suite below. Local tests exercise PostgreSQL migrations, simulated account roles, the Next.js request handler, period boundaries, exclusions, deduplication, scores, mastery, goals, insights, error handling and account isolation. For hosted verification, use two test accounts, record a timed session, submit a quiz, review a card twice and compare all filters. Check keyboard interaction, small-screen layout, and that the other account stays empty.
 
 ### Verification
 
@@ -330,6 +374,8 @@ The workspace layout keeps sample checklist state in a small React context. Clie
 | `src/app/api/quizzes/`, `src/lib/quiz/` | Generation, private attempt storage, public projections and deterministic grading |
 | `src/app/api/flashcards/`, `src/lib/flashcards/` | Validated commands, Claude generation, signed previews, queues and storage |
 | `src/components/flashcards/` | Generator, deck library, study controls, local dates and dashboard summary |
+| `src/app/api/analytics/`, `src/lib/analytics/` | Private report endpoint, schema, metric calculations and insights |
+| `src/components/analytics/` | Study totals, activity and score charts, deck progress and topic evidence |
 | `src/app/api/planner/`, `src/lib/planner/` | Commands, validation, dates, slot allocation, learning context, Claude drafts and storage |
 | `src/components/planner/` | Calendar, agenda, forms, review dialogs, daily panel, workspace and timer |
 | `src/components/quiz/` | Setup, interactive runner, question feedback, results and history |
@@ -381,5 +427,6 @@ Vercel is the intended deployment target. Use this repository as the project roo
 7. **Quiz generation and assessment** — Document-grounded practice, draft resumption, evaluation, history and dashboard summaries.
 8. **Flashcards and spaced repetition** — PDF-based generation, private decks, scheduled reviews and dashboard totals.
 9. **Smart study planner** — Personal calendars, task management, AI drafts, daily progress, rescheduling and timers.
+10. **Learning analytics** — Private time filters, activity charts, quiz performance, topic mastery, study goals and deterministic insights.
 
 **Future release** — Accessibility review, integration tests, performance checks and Vercel deployment.
