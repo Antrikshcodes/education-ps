@@ -36,6 +36,7 @@ test("private PDF migration restricts objects, text and pipeline writes across t
     "20261219000200_private_pdf_library",
     "20261219000300_study_notes",
     "20261219000400_document_tutor",
+    "20261219000500_quiz_assessment",
   ]) {
     await db.exec(readFileSync("supabase/migrations/" + name + ".sql", "utf8"));
   }
@@ -49,7 +50,33 @@ test("private PDF migration restricts objects, text and pipeline writes across t
     insert into public.documents(id,user_id,title,original_filename,file_type,file_size,storage_path,status,extracted_text,page_count)
       values ('${id}','${a}','Notes','n.pdf','application/pdf',123,'${path}','ready','Private',1);
     insert into storage.objects values ('learnova-documents','${path}'),('learnova-documents','${a}/wrong.pdf'),('other','existing');
+    insert into quiz_sessions(user_id,document_id,title,total_questions,document_title,settings,assessment,answers)
+      values ('${a}','${id}','Practice',5,'Notes','{}','[1,2,3,4,5]','[null,null,null,null,null]');
     reset role; set role authenticated; set request.jwt.claim.sub = '${a}';`);
+  const summary = "select title,score,percentage from quiz_sessions";
+  assert.deepEqual(await rows(summary), [{ title: "Practice", score: null, percentage: null }]);
+  await denied("select assessment from quiz_sessions");
+  await denied("select answers from quiz_sessions");
+  await denied("update quiz_sessions set score=5");
+  await denied("delete from quiz_sessions");
+  await denied("insert into quiz_sessions(title) values ('fake')");
+  await denied("delete from quiz_usage");
+  const quiz = async () => (await rows("select public.claim_quiz_generation() as ok"))[0].ok;
+  for (let i = 0; i < 5; i++) assert.equal(await quiz(), true);
+  assert.equal(await quiz(), false);
+  await db.exec("reset role;set role service_role");
+  await assert.rejects(
+    rows(
+      `insert into quiz_sessions(user_id,document_id,title,total_questions) values ('${b}','${id}','bad',5)`,
+    ),
+    { code: "23503" },
+  );
+  const submit =
+    "update quiz_sessions set score=4, submitted_at=now(), revision=1 where revision=0 and submitted_at is null returning id";
+  assert.equal((await rows(submit)).length, 1);
+  assert.equal((await rows(submit)).length, 0);
+  await db.exec("reset role;set role authenticated");
+  assert.deepEqual(await rows(summary), [{ title: "Practice", score: 4, percentage: 80 }]);
   const files = "select name from storage.objects where bucket_id='learnova-documents'";
   assert.deepEqual(await rows(files), [{ name: path }]);
   assert.deepEqual(await rows("select extracted_text from documents"), [
@@ -107,6 +134,8 @@ test("private PDF migration restricts objects, text and pipeline writes across t
   assert.equal((await rows(transcript)).length, 4);
   assert.notEqual((await rows("select updated_at::text from chat_sessions"))[0].updated_at, before);
   await db.exec(`set request.jwt.claim.sub = '${b}'`);
+  assert.equal(await quiz(), true);
+  assert.deepEqual(await rows(summary), []);
   assert.deepEqual(await rows(files), []);
   assert.equal(await ask(), true);
   assert.deepEqual(await rows(transcript), []);
@@ -132,6 +161,8 @@ test("private PDF migration restricts objects, text and pipeline writes across t
   await denied("select * from study_notes");
   await denied("select public.claim_notes_generation()");
   await denied("select public.claim_tutor_question()");
+  await denied("select public.claim_quiz_generation()");
+  await denied(summary);
   await denied(turn());
   assert.deepEqual(await rows("select name from storage.objects"), [{ name: "existing" }]);
 });
