@@ -2,9 +2,9 @@
 
 Learnova aims to help students turn their own course materials into a study routine. The planned workflow connects PDF readings to personalized notes, tutoring, recall practice and progress tracking.
 
-## Phase 4 scope
+## Phase 5 scope
 
-The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. AI features, quiz generation and activity tracking remain future work.
+The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. Students can generate, save and reopen Claude study notes for their own processed PDFs. Tutoring, quiz generation and activity tracking remain future work.
 
 | Route | Current behavior |
 | --- | --- |
@@ -17,6 +17,8 @@ The landing page is public. Workspace routes require a verified Supabase session
 | `/dashboard` | Account name, avatar or initials, recent and in-progress document summaries, and empty learning panels |
 | `/dashboard?preview=1` | Phase 2 sample dashboard with four statistics, two readings, shared checklist, materials and activity chart |
 | `/library`, `/library/[slug]` | Private PDF upload, paginated document list, text reader, download and confirmed delete. The five searchable sample readings stay separate. |
+| `/library/[slug]/notes` | Private notes workspace, four styles, topic navigation, page references and saved versions |
+| `/api/documents/[id]/notes` | Authenticated generation, saving and retrieval |
 | `/planner`, `/analytics` | Sample tasks shared with the preview dashboard and an example week of activity |
 | `/ai-tutor`, `/flashcards` | Preview pages with links to sample content |
 
@@ -40,12 +42,13 @@ Open [the local application](http://localhost:3000). The landing page and automa
 ### Connect a Supabase project
 
 1. Choose a Supabase project. Enable email and password sign-in in Authentication. Enable email confirmation for verified addresses.
-2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. Skip every migration already applied. A project up to date with Phase 3 needs only the third migration. Review any local schema changes first.
+2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. Skip every migration already applied. A project up to date with Phase 4 needs only the fourth migration. Review any local schema changes first.
    - [20261218000100_learning_foundation.sql](supabase/migrations/20261218000100_learning_foundation.sql) creates the original tables, profile trigger and initial policies.
    - [20261219000100_profiles_and_study_records.sql](supabase/migrations/20261219000100_profiles_and_study_records.sql) upgrades the schema in one transaction. It renames `profiles.display_name` to `full_name`, renames `notes` to `study_notes`, and moves existing `tutor_messages` into `chat_messages` with one session per owner and document. Existing filenames are derived from paths. Unknown byte counts stay null. The old column and table names are retired, so coordinate the app and SQL upgrade.
    - [20261219000200_private_pdf_library.sql](supabase/migrations/20261219000200_private_pdf_library.sql) adds extraction fields, creates the private bucket, protects Storage and restricts document writes. Run this migration with a Supabase project administrator role that can create policies on `storage.objects`. Check Storage after applying it. The `learnova-documents` bucket should be private, accept only `application/pdf`, and have a limit of 20 MiB. The project-wide upload limit must also allow 20 MiB.
+   - [20261219000300_study_notes.sql](supabase/migrations/20261219000300_study_notes.sql) adds a constrained style to study notes and a protected generation quota. Legacy notes with null style stay intact and are excluded from the structured viewer.
 3. Under Authentication → URL Configuration, use `http://localhost:3000` as the development Site URL. Allow `http://localhost:3000/auth/callback` as an exact redirect URL. For deployment use the HTTPS app origin and its matching callback. Keep the standard Supabase confirmation URL in both signup and password recovery email templates.
-4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that all three migrations succeeded.
+4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that all four migrations succeeded.
 5. Visit `/signup` with a test account. Open the email in the same browser, change your profile name and reload. Sign out, open a protected reading URL, and sign in to check the return path. From sign-in, use **Forgot password?**, follow the latest link in the same browser, set a new password and sign back in. Use a separate browser session to check isolation with another account.
 
 | Variable | Purpose |
@@ -55,7 +58,8 @@ Open [the local application](http://localhost:3000). The landing page and automa
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Legacy alternative to the publishable key. Leave empty on new projects. |
 | `SITE_URL` | Trusted app origin for email links and cookie security. Use `http://localhost:3000` locally and an HTTPS origin in production. Required outside development. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Required server-only secret for PDF creation, extraction writes and deletion. Use a Supabase secret key or a legacy service_role key from the same project. Store it only in the server environment or ignored .env.local. Never paste secrets into chat or commit them. |
-| `ANTHROPIC_API_KEY` | Optional future server integration. Leave blank. |
+| `ANTHROPIC_API_KEY` | Private Anthropic API key for generating study notes. Server only. |
+| `ANTHROPIC_MODEL` | Model ID for Claude structured output. Set on the server alongside the key. |
 
 ### Authentication and sessions
 
@@ -69,7 +73,8 @@ Next.js Proxy refreshes and verifies cookies via Supabase Auth, forwards replace
 | --- | --- |
 | `profiles` | Auth UUID, full name, optional HTTPS avatar URL and timestamps. The trigger creates the row, and the original migration backfills existing users. |
 | `documents` | Owner, title, original filename, MIME type, byte size, private path, status, page count, extracted text, processing error, subject, progress and timestamps |
-| `study_notes` | Document, title, content and timestamps |
+| `study_notes` | Owner, document, notes title, style, validated JSON in the existing text content column and timestamps |
+| `notes_generation_limits` | One private usage window per account, removed when the profile is deleted |
 | `chat_sessions`, `chat_messages` | A titled conversation for one document and its ordered messages with role and content |
 | `quiz_sessions` | Document, title, number of correct answers and positive question count. A null score means incomplete. |
 | `topic_progress` | Unique topic per owner and document, mastery from 0 to 100 and last study time |
@@ -97,6 +102,22 @@ User-editable scores and message roles are study data. Never trust them as offic
 - Production needs a Node host that supports worker threads, native TypeScript stripping, 20 MiB requests and a suitable request duration. The route declares a 180-second maximum. The build traces the worker and PDF.js assets. [Vercel function limits](https://vercel.com/docs/functions/limitations) may restrict request bodies below the app limit. For eligible deployments, enable Fluid compute, Performance memory and `VERCEL_SUPPORT_LARGE_REQUEST_BODY=1`, then redeploy. Otherwise use a Node host that accepts the full upload size.
 
 
+### Study notes
+
+1. Apply the fourth migration, install the locked dependencies with `npm ci` and set both Anthropic variables in the server environment. Choose a Claude model available to your account that supports [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) and at least 6,500 output tokens. Restart Next.js or redeploy. Without either setting, generation stays disabled and existing saved versions can still be opened.
+2. In **My Library**, open a ready PDF, select **Study notes** and choose Concise, Detailed, Exam preparation or Beginner-friendly. Select **Generate notes**. This sends the document title and extracted text to Anthropic for processing. Use materials you have permission to share with the provider. Uploading or opening the PDF alone makes no AI request.
+3. Review the guide and open the linked PDF pages to check its claims. **Save notes** creates a new version. **Regenerate notes** produces a fresh draft with the chosen style. Saved versions remain available in the dropdown. Unsaved drafts live in the tab and are lost on navigation or refresh. Deleting the PDF also deletes its saved notes.
+
+The notes endpoint uses the verified session and owner filters for every document and version query. RLS and the existing composite foreign key bind notes to an owned document. GET lists ten versions at a time or opens one with `?note=<uuid>`. POST requires the trusted origin and a JSON body of at most 128 KiB. The generate action takes a style and loads the source on the server. The save action checks the guide and quotations against that source again. The notes endpoint uses no service role credentials.
+
+The official Anthropic SDK requests structured JSON. Prompts treat PDF contents as untrusted data. Each topic needs a quote from its numbered page, matched after whitespace normalization. Zod checks the structure, and the server rejects duplicate topic titles and exam guides missing either question type. A single retry across the whole job handles invalid output. The reader uses restricted Markdown without HTML, links or images from the model. Matching quotes cannot prove that every interpretation is accurate. Written practice questions are suggestions, never exam predictions.
+
+- Up to 24,000 characters go into one source request. Larger PDFs use at most eight parts with two concurrent requests. Each part produces a checked digest of up to ten points. A final call combines the ordered evidence. Upload shorter chapters above roughly 192,000 characters. Summarizing long texts can omit details.
+- Output budgets are 1,800 tokens per digest and 3,000 for concise or 6,500 for other guides. The SDK timeout is 75 seconds per call with a 165-second overall generation deadline. Use a host allowing 180-second routes.
+- The database function `claim_notes_generation()` atomically allows five attempts per account per ten-minute window, including attempts that later fail. Users have no direct access to the counter. Monitor spend and set provider budget limits before a public rollout.
+
+For live verification, use a small non-sensitive PDF and a longer chapter. Check all four styles, compare quotes with the linked pages, save two versions and reopen them after a new login. Use a second account to confirm that the first account’s notes URL and API are inaccessible.
+
 ### Verification
 
 Before committing, run the checks in order.
@@ -108,7 +129,7 @@ npm run build
 npm test
 ```
 
-The route tests exercise the built Next.js request handler, proxy, server actions and callback in memory with simulated Auth and profile responses. They also verify page structure, navigation, sample data, cookie rotation, redirect destinations and access denial. The upload tests use real PDF bytes and the production worker with simulated Auth, PostgREST and Storage responses. PGlite runs the migrations with simulated Supabase roles, Storage tables and two users to check upgrades, isolation, restricted writes and cascades. No live accounts, network access or credentials are needed for the tests. Verify real email delivery and browser interactions separately. Use `npm start` after building to serve the production version.
+The route tests exercise the built Next.js request handler, proxy, server actions and callback in memory with simulated Auth and profile responses. They also verify page structure, navigation, sample data, cookie rotation, redirect destinations and access denial. The upload tests use real PDF bytes and the production worker with simulated Auth, PostgREST and Storage responses. The notes tests run the official SDK against simulated Claude responses, including malformed output, insufficient material, timeouts and throttling. PGlite runs the migrations with simulated Supabase roles, Storage tables and two users to check upgrades, isolation, restricted writes and cascades. No live accounts, network access or credentials are needed for the tests. Verify real email delivery and browser interactions separately. Use `npm start` after building to serve the production version.
 
 For live verification, use two test accounts. Upload a small text PDF and a textless PDF, check their statuses and count, compare page text and test downloading. Confirm the second account cannot list, open, sign or delete the first account’s files. Delete a test PDF and verify its object and database row are gone. Check the 20 MiB boundary through the actual deployment.
 
@@ -126,7 +147,9 @@ The workspace layout keeps task state in a small React context. Client component
 | --- | --- |
 | `src/app/` | Root layout, landing page, global design tokens and icon |
 | `src/app/(workspace)/` | Shared application layout and workspace routes including sample reading pages |
-| `src/app/api/documents/` | Authenticated upload, signed downloads and deletion |
+| `src/app/api/documents/` | Authenticated upload, signed downloads, deletion and study notes API |
+| `src/lib/ai/`, `src/lib/notes/` | Claude SDK, prompts, evidence checks, chunking and Zod schemas |
+| `src/components/notes/` | Style selector, version history, Markdown reader and topic navigation |
 | `src/components/library/` | Drop zone, document list, reader and actions |
 | `src/lib/documents/`, `workers/pdf.mts` | Shared validation, private writer, worker limits and PDF.js extraction |
 | `src/app/auth/` | Auth actions and PKCE callback |
@@ -156,11 +179,11 @@ The shadcn/ui configuration uses the New York style, CSS variables and Lucide Re
 - Keep samples distinct from user data. Do not show successful uploads, saves or AI results before those operations exist.
 - Commit lockfile updates with dependency changes. Keep generated build files and credentials out of Git.
 
-## Future services and deployment
+## Secrets and deployment
 
 Only the public Supabase URL and publishable or anon key may be passed to the browser. Treat the Supabase secret or service role key and Anthropic key as server secrets. Never give them a `NEXT_PUBLIC_` prefix, put them in Next.js config, log them, or return them in props or responses. Use the `server-only` boundary in `src/lib/env.server.ts`. ESLint restricts direct environment access elsewhere in the app.
 
-Vercel is the intended deployment target. Use this repository as the project root and the Next.js preset with `npm run build`. Configure future credentials separately per environment. No deployment or cloud provisioning is part of this phase.
+Vercel is the intended deployment target. Use this repository as the project root and the Next.js preset with `npm run build`. Configure credentials separately per environment. No deployment or cloud provisioning is part of this phase.
 
 ## Roadmap
 
@@ -168,6 +191,6 @@ Vercel is the intended deployment target. Use this repository as the project roo
 2. **Dashboard and navigation** — Responsive sample workspace, study plan interactions and material previews.
 3. **Accounts and database** — Supabase Auth, password recovery, user profiles, personal dashboard, database and ownership policies.
 4. **Document processing** — Private file storage, PDF ingestion, extraction and source references.
-5. **Personalized study** — Server-side Claude API integration for grounded notes and tutoring.
-6. **Practice and planning** — Flashcards, quizzes, scheduled review and progress tracking.
+5. **Study notes** — Claude generation, source quotes, four styles and version history.
+6. **Tutoring, practice and planning** — Document-grounded tutoring, flashcards, quizzes, scheduled review and progress tracking.
 7. **Release** — Accessibility review, integration tests, performance checks and Vercel deployment.

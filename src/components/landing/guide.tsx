@@ -15,7 +15,7 @@ const steps = [
 const questions = [
   [
     "What can I try today?",
-    "Upload a text-based PDF, read its extracted pages and explore a sample study plan. AI tools are still in development.",
+    "Upload a text-based PDF, read its pages and generate study notes with source quotes. You can also explore a sample study plan.",
   ],
   [
     "Do I need an account?",

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 
 // Run the production Next.js handler, including Proxy and Server Actions,
 // without listening on a port or connecting to a real Supabase project.
-export async function startApp() {
+export async function startApp({ claude } = {}) {
   process.env.NODE_ENV = "production";
   process.env.NEXT_TELEMETRY_DISABLED = "1";
   process.env.SITE_URL = "http://localhost:3000";
@@ -27,10 +27,20 @@ export async function startApp() {
   const records = { documents: [], avatar: null, unavailable: false };
   process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_" + randomUUID();
   const documents = documentService(records, user, issued, process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const notes = [];
+  records.notes = notes;
+  if (claude) {
+    process.env.ANTHROPIC_API_KEY = randomUUID();
+    process.env.ANTHROPIC_MODEL = "fixture-model";
+  }
   const original = globalThis.fetch;
   globalThis.fetch = async (input, options) => {
     const req = new Request(input, options);
     const url = new URL(req.url);
+    if (claude && url.href === "https://api.anthropic.com/v1/messages") {
+      assert.ok(req.headers.get("authorization") === "Bearer " + process.env.ANTHROPIC_API_KEY);
+      return claude(await req.json());
+    }
     assert.equal(url.origin, "https://fixture.invalid");
     calls.push(url.pathname);
     if (url.pathname === "/rest/v1/documents" || url.pathname.startsWith("/storage/"))
@@ -41,6 +51,42 @@ export async function startApp() {
     }
     const json = (body, status = 200) => Response.json(body, { status });
     switch (url.pathname) {
+      case "/rest/v1/rpc/claim_notes_generation":
+        return json(!records.limited);
+      case "/rest/v1/study_notes": {
+        const params = url.searchParams;
+        const project = (row) =>
+          Object.fromEntries(
+            params
+              .get("select")
+              .split(",")
+              .map((key) => [key, row[key]]),
+          );
+        if (req.method === "POST") {
+          const row = await req.json();
+          assert.equal(row.user_id, user.id);
+          assert.ok(
+            records.documents.some(
+              (item) => item.id === row.document_id && item.user_id === user.id,
+            ),
+          );
+          const version = { ...row, id: randomUUID(), created_at: new Date().toISOString() };
+          notes.unshift(version);
+          return json(project(version), 201);
+        }
+        assert.equal(params.get("user_id"), "eq." + user.id);
+        assert.ok(params.has("document_id"));
+        return json(
+          notes
+            .filter(
+              (row) =>
+                row.user_id === user.id &&
+                "eq." + row.document_id === params.get("document_id") &&
+                (!params.has("id") || "eq." + row.id === params.get("id")),
+            )
+            .map(project),
+        );
+      }
       case "/auth/v1/signup": {
         const body = await req.json();
         assert.equal(body.data.full_name, "Test Reader");

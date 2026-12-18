@@ -34,6 +34,7 @@ test("private PDF migration restricts objects, text and pipeline writes across t
     "20261218000100_learning_foundation",
     "20261219000100_profiles_and_study_records",
     "20261219000200_private_pdf_library",
+    "20261219000300_study_notes",
   ]) {
     await db.exec(readFileSync("supabase/migrations/" + name + ".sql", "utf8"));
   }
@@ -69,12 +70,37 @@ test("private PDF migration restricts objects, text and pipeline writes across t
     ),
     [],
   );
+  const claim = async () => (await rows("select public.claim_notes_generation() as ok"))[0].ok;
+  for (let i = 0; i < 5; i++) assert.equal(await claim(), true);
+  assert.equal(await claim(), false);
+  await denied("delete from notes_generation_limits");
+  await rows(
+    `insert into study_notes(document_id,style,content) values ('${id}','exam','private')`,
+  );
+  await assert.rejects(
+    rows(`insert into study_notes(document_id,style,content) values ('${id}','other','bad')`),
+    { code: "23514" },
+  );
+  assert.deepEqual(await rows("select style from study_notes"), [{ style: "exam" }]);
   await db.exec(`set request.jwt.claim.sub = '${b}'`);
   assert.deepEqual(await rows(files), []);
+  assert.equal(await claim(), true);
+  assert.deepEqual(await rows("select content from study_notes"), []);
+  assert.deepEqual(await rows("update study_notes set style='concise' returning id"), []);
+  assert.deepEqual(await rows("delete from study_notes returning id"), []);
+  await denied(
+    `insert into study_notes(user_id,document_id,content) values ('${a}','${id}','bad')`,
+  );
+  await assert.rejects(
+    rows(`insert into study_notes(document_id,content) values ('${id}','bad')`),
+    { code: "23503" },
+  );
   assert.deepEqual(await rows("select extracted_text from documents"), []);
   assert.deepEqual(await rows("update documents set progress=1 returning id"), []);
   await db.exec("reset role;set role anon;set request.jwt.claim.sub='';");
   assert.deepEqual(await rows(files), []);
   await denied("select * from documents");
+  await denied("select * from study_notes");
+  await denied("select public.claim_notes_generation()");
   assert.deepEqual(await rows("select name from storage.objects"), [{ name: "existing" }]);
 });

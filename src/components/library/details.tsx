@@ -1,4 +1,4 @@
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, Download, BookOpen } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireViewer } from "@/lib/viewer";
@@ -41,8 +41,15 @@ export async function DocumentDetails({ id, page }: { id: string; page: number }
       <h1 className="text-3xl [overflow-wrap:anywhere]">{item.title}</h1>
       <DocumentInfo item={item} />
       <div className="flex flex-wrap gap-3">
-        {item.status !== "pending" && (
+        {item.status === "ready" && pages && (
           <Button asChild>
+            <Link href={`/library/${id}/notes`}>
+              <BookOpen /> Study notes
+            </Link>
+          </Button>
+        )}
+        {item.status !== "pending" && (
+          <Button asChild variant="outline">
             <a href={`/api/documents/${id}`}>
               <Download /> Download PDF
             </a>
