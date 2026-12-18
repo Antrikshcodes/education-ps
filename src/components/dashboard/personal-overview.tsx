@@ -1,9 +1,11 @@
+import { Daily } from "@/components/planner/daily";
+import { snapshot } from "@/lib/planner/store";
 import { Summary } from "@/components/flashcards/summary";
 import { overview } from "@/lib/flashcards/store";
 import { QuizHistory } from "@/components/quiz/history";
 import { summaryFields } from "@/lib/quiz/store";
 import Link from "next/link";
-import { BookOpen, CalendarDays, ChartColumn, Files, type LucideIcon } from "lucide-react";
+import { BookOpen, ChartColumn, Files, type LucideIcon } from "lucide-react";
 import { requireViewer } from "@/lib/viewer";
 import { serverClient } from "@/lib/supabase/server";
 import { Card } from "@/components/ui/card";
@@ -84,7 +86,8 @@ export async function PersonalOverview() {
       ?.from("documents")
       .select("id,title,progress,status", { count: "exact" })
       .eq("user_id", viewer.id);
-  const [flashcards, quizzes, recent, current] = await Promise.all([
+  const [planner, flashcards, quizzes, recent, current] = await Promise.all([
+    snapshot(client ?? null),
     client ? overview(client) : null,
     client
       ?.from("quiz_sessions")
@@ -107,12 +110,8 @@ export async function PersonalOverview() {
         <DocumentPanel items={current?.data ?? null} resume />
       </section>
       <section className="flex min-w-0 flex-col gap-3">
-        <SectionHeading title="Today’s Study Plan" href="/planner" label="Sample plan" />
-        <EmptyPanel
-          icon={CalendarDays}
-          title="Your day is open"
-          detail="Try the sample planner to see how checklists work."
-        />
+        <SectionHeading title="Today’s Study Plan" href="/planner" label="Open planner" />
+        <Daily data={planner} />
       </section>
       <section className="flex min-w-0 flex-col gap-3">
         <SectionHeading
