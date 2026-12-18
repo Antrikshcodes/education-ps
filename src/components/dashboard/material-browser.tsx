@@ -5,15 +5,12 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { materials } from "@/lib/demo";
+import { searchMaterials } from "@/lib/materials";
 import { MaterialList } from "./material-list";
 
 export function MaterialBrowser() {
   const [query, setQuery] = useState("");
-  const normalized = query.trim().toLowerCase();
-  const results = materials.filter(({ title, course }) =>
-    [title, course].some((value) => value.toLowerCase().includes(normalized)),
-  );
+  const results = searchMaterials(query);
 
   return (
     <Card>
@@ -24,7 +21,7 @@ export function MaterialBrowser() {
           <Input
             className="pl-10"
             type="search"
-            placeholder="Search by title or course"
+            placeholder="Filter by title, course or file type"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
