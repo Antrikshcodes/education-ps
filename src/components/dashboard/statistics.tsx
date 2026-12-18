@@ -1,3 +1,5 @@
+import { personalReport } from "@/lib/analytics/report";
+import { duration } from "@/components/analytics/format";
 import { requireViewer } from "@/lib/viewer";
 import { serverClient } from "@/lib/supabase/server";
 import { Clock3, Flame, GraduationCap, Target } from "lucide-react";
@@ -42,6 +44,7 @@ async function latestScore() {
     .select("percentage", { count: "exact" })
     .eq("user_id", id)
     .not("submitted_at", "is", null)
+    .lte("submitted_at", new Date().toISOString())
     .not("settings", "is", null)
     .order("submitted_at", { ascending: false })
     .limit(1);
@@ -50,15 +53,43 @@ async function latestScore() {
 }
 
 export async function Statistics({ preview = true }: { preview?: boolean }) {
-  const latest = preview ? null : await latestScore();
+  const [latest, report] = preview
+    ? [null, null]
+    : await Promise.all([latestScore(), personalReport("7")]);
+  const personal = [
+    {
+      label: "Study Time",
+      value: report ? duration(report.activity.range.ms) : "—",
+      detail: "Last 7 days",
+    },
+    {
+      label: "Topics Mastered",
+      value: report ? String(report.topics.mastered) : "—",
+      detail: report ? report.topics.weak + " need revision" : "Analytics unavailable",
+    },
+    {
+      label: "Active Days",
+      value: report ? report.activity.range.active + " / 7" : "—",
+      detail: "Last 7 days",
+    },
+    {
+      label: "Latest Quiz Score",
+      value: latest?.score != null ? latest.score + "%" : "—",
+      detail:
+        latest?.count != null
+          ? latest.count + (latest.count === 1 ? " quiz completed" : " quizzes completed")
+          : "Score unavailable",
+    },
+  ];
   return (
     <section
       aria-label="Learning statistics"
       className="grid grid-cols-2 gap-3 sm:gap-4 min-[920px]:grid-cols-4"
     >
-      {statistics.map(({ label, value, detail, trend }, i) => {
+      {statistics.map((sample, i) => {
+        const { label, value, detail } = preview ? sample : personal[i];
         const { icon: Icon, tone, ink } = visuals[i];
-        const quiz = !preview && label === "Average Quiz Score";
+
         return (
           <Card key={label} className="justify-between gap-3 p-3.5 sm:p-4 xl:p-5">
             <div className="flex items-center gap-2.5 max-[440px]:flex-col max-[440px]:items-start">
@@ -66,26 +97,17 @@ export async function Statistics({ preview = true }: { preview?: boolean }) {
                 <Icon className="size-[18px]" />
               </span>
               <h2 className="text-[13px] font-medium tracking-[-.015em] text-muted-foreground xl:text-sm">
-                {quiz ? "Latest Quiz Score" : label}
+                {label}
               </h2>
             </div>
             <div className="flex items-end justify-between gap-1">
               <div>
                 <p className="whitespace-nowrap text-2xl leading-tight font-semibold tracking-[-.045em] xl:text-[28px]">
-                  {preview ? value : quiz && latest?.score != null ? latest.score + "%" : "—"}
+                  {value}
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {preview
-                    ? detail
-                    : quiz
-                      ? latest?.count != null
-                        ? latest.count +
-                          (latest.count === 1 ? " quiz completed" : " quizzes completed")
-                        : "Score unavailable"
-                      : "No data yet"}
-                </p>
+                <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
               </div>
-              {preview && <Sparkline values={trend} className={ink} />}
+              {preview && <Sparkline values={sample.trend} className={ink} />}
             </div>
           </Card>
         );

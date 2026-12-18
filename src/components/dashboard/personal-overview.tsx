@@ -1,3 +1,7 @@
+import { personalReport } from "@/lib/analytics/report";
+import { duration } from "@/components/analytics/format";
+import { plus } from "@/lib/planner/time";
+import { WeeklyActivity } from "./weekly-activity";
 import { Daily } from "@/components/planner/daily";
 import { snapshot } from "@/lib/planner/store";
 import { Summary } from "@/components/flashcards/summary";
@@ -86,7 +90,8 @@ export async function PersonalOverview() {
       ?.from("documents")
       .select("id,title,progress,status", { count: "exact" })
       .eq("user_id", viewer.id);
-  const [planner, flashcards, quizzes, recent, current] = await Promise.all([
+  const [report, planner, flashcards, quizzes, recent, current] = await Promise.all([
+    personalReport("7"),
     snapshot(client ?? null),
     client ? overview(client) : null,
     client
@@ -126,12 +131,33 @@ export async function PersonalOverview() {
         <DocumentPanel items={recent?.data ?? null} resume={false} />
       </section>
       <section className="flex min-w-0 flex-col gap-3">
-        <SectionHeading title="Learning Activity" href="/analytics" label="Sample week" />
-        <EmptyPanel
-          icon={ChartColumn}
-          title="No activity to chart yet"
-          detail="Weekly activity will appear once session tracking is available."
-        />
+        <SectionHeading title="Learning Activity" href="/analytics" label="View analytics" />
+        {report?.activity.range.ms ? (
+          <WeeklyActivity
+            title={duration(report.activity.range.ms)}
+            caption="Last 7 days · minutes"
+            week={Array.from({ length: 7 }, (_, i) => {
+              const date = plus(report.activity.first, i);
+              return {
+                day: new Date(date).toLocaleDateString("en-GB", {
+                  weekday: "short",
+                  timeZone: "UTC",
+                }),
+                minutes: (report.days.find((d) => d.day === date)?.ms ?? 0) / 60000,
+              };
+            })}
+          />
+        ) : (
+          <EmptyPanel
+            icon={ChartColumn}
+            title={report ? "No timed study this week" : "Analytics unavailable"}
+            detail={
+              report
+                ? "Finish a timed session in the planner to track your study time."
+                : "Check the analytics migration and refresh."
+            }
+          />
+        )}
       </section>
       <section className="col-span-full flex min-w-0 flex-col gap-3">
         <SectionHeading title="Flashcards" href="/flashcards" label="My decks" />
