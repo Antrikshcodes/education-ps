@@ -15,7 +15,7 @@ export function mastery(t: Evidence) {
   // Completing work is evidence of effort, not a correct response.
   const ratio = observed ? (100 * successes) / observed : null;
   let level: Level;
-  if (!observed && !t.tasks && !t.tracked && t.planned) level = "Not started";
+  if (!observed && !t.tasks && !t.tracked && !t.started && t.planned) level = "Not started";
   else if (observed < 5 || ratio === null) level = "Insufficient data";
   else if (ratio >= 85) level = "Mastered";
   else if (ratio >= 70) level = "Strong";

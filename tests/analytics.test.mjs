@@ -132,6 +132,7 @@ test("quiz averages weight attempts, keep zero scores and compare first and last
 test("completion and self-reported progress cannot establish mastery without scored evidence", () => {
   for (const [patch, level] of [
     [{ planned: 2 }, "Not started"],
+    [{ planned: 1, started: true }, "Insufficient data"],
     [{ tasks: 6 }, "Insufficient data"],
     [{ tracked: 1, mastery_score: 100 }, "Insufficient data"],
     [{ cards: 4, recalled: 4 }, "Insufficient data"],

@@ -50,7 +50,7 @@ begin
       group by 1
     ), scheduled as (
       select (scheduled_at at time zone zone)::date as day,duration_minutes,subject,topic,document_id,
-        status='completed' and completed_at<=now() done
+        status='completed' and completed_at<=now() done,status<>'pending' started
       from public.study_tasks where user_id=owner_id and plan_id is not null and status<>'skipped'
         and scheduled_at>=since_time and scheduled_at<tomorrow
     ), completions as (
@@ -108,23 +108,26 @@ begin
       from attempts group by document_id,title,subject,day
     ), evidence as (
       select document_id,null::text subject,topic,questions,correct,0 cards,0 recalled,0 tasks,
-        0 planned,0 tracked,(studied at time zone zone)::date studied
+        0 planned,0 tracked,(studied at time zone zone)::date studied,false started,null::date recorded
       from public.analytics_quiz_topics(since_time)
       union all
       select document_id,null,topic,0,0,count(*),count(*) filter(where rating in ('good','easy')),
-        0,0,0,max(day) from cards where day is not null group by document_id,topic
+        0,0,0,max(day),true,null from cards where day is not null group by document_id,topic
       union all
-      select document_id,case when document_id is null then subject end,topic,0,0,0,0,1,0,0,day from completions
+      select document_id,case when document_id is null then subject end,topic,0,0,0,0,1,0,0,day,true,null from completions
       union all
-      select document_id,case when document_id is null then subject end,topic,0,0,0,0,0,1,0,null from scheduled
+      select document_id,case when document_id is null then subject end,topic,0,0,0,0,0,1,0,null,started,null from scheduled
       union all
-      -- The legacy mastery field is user-editable. Only use its topic label.
-      select document_id,null,left(topic_name,160),0,0,0,0,0,0,1,null from public.topic_progress
+      -- The legacy mastery field is user-editable. Keep the reported date separate from verified activity.
+      select document_id,null,left(topic_name,160),0,0,0,0,0,0,1,null,false,
+        case when last_studied_at between since_time and now() then (last_studied_at at time zone zone)::date end
+        from public.topic_progress
         where user_id=owner_id and updated_at between since_time and now()
     ), topics as (
       select e.document_id,coalesce(d.title,e.subject) source,min(e.topic) name,
         sum(e.questions) questions,sum(e.correct) correct,sum(e.cards) cards,sum(e.recalled) recalled,
-        sum(e.tasks) tasks,sum(e.planned) planned,sum(e.tracked) tracked,max(e.studied) studied
+        sum(e.tasks) tasks,sum(e.planned) planned,sum(e.tracked) tracked,max(e.studied) studied,
+        bool_or(e.started) started,max(e.recorded) recorded
       from evidence e left join public.documents d on d.id=e.document_id and d.user_id=owner_id
       group by e.document_id,d.title,e.subject,lower(btrim(e.topic))
     )

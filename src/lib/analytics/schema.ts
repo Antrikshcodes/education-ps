@@ -41,6 +41,8 @@ const topic = z.object({
   planned: count,
   tracked: count,
   studied: date.nullable(),
+  recorded: date.nullable(),
+  started: z.boolean(),
 });
 const deck = z.object({
   id: z.uuid(),

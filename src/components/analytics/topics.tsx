@@ -47,11 +47,13 @@ export function TopicPanel({ data }: { data: Report }) {
                     t.cards && t.recalled + "/" + t.cards + " cards recalled",
                     t.tasks && t.tasks + " tasks completed",
                     t.tracked && "Progress record",
+                    t.started && t.planned && !t.tasks && "Study started",
                   ]
                     .filter(Boolean)
                     .join(" · ") || "Scheduled"}
                 </p>
                 {t.studied && <p>Last studied {t.studied}</p>}
+                {t.recorded && <p>Progress record dated {t.recorded}</p>}
               </div>
               <span className={"w-fit rounded-md px-2 py-1 text-xs font-medium " + tone[t.level]}>
                 {t.level}
