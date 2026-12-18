@@ -17,7 +17,7 @@ export function claudeConfigured() {
   return Boolean(serverEnv.anthropicApiKey && serverEnv.anthropicModel);
 }
 
-export function createClaude(signal: AbortSignal) {
+export function claudeClient() {
   const apiKey = serverEnv.anthropicApiKey;
   const model = serverEnv.anthropicModel;
   if (!apiKey || !model)
@@ -33,6 +33,31 @@ export function createClaude(signal: AbortSignal) {
     logLevel: "off",
     fetchOptions: { cache: "no-store" },
   });
+  return { client, model };
+}
+
+export function claudeError(error: unknown, signal: AbortSignal) {
+  if (error instanceof GenerationError) return error;
+  if (
+    signal.aborted ||
+    error instanceof Anthropic.APIConnectionTimeoutError ||
+    (error instanceof Anthropic.APIError && error.status === 408)
+  )
+    return new GenerationError("Claude took too long. Try a shorter request.", 504);
+  if (error instanceof Anthropic.APIError) {
+    if (error.status === 429 || error.status === 529)
+      return new GenerationError("Claude is busy. Please retry in a few minutes.", 429);
+    if ([400, 401, 403, 404].includes(error.status ?? 0))
+      return new GenerationError(
+        "Claude could not accept this request. Check the server key, model and structured output support.",
+        503,
+      );
+  }
+  return new GenerationError("Couldn’t reach Claude. Please try again later.", 502);
+}
+
+export function createClaude(signal: AbortSignal) {
+  const { client, model } = claudeClient();
   // Share a single repair attempt across all stages of this generation.
   let canRetry = true;
   return async function structured<S extends z.ZodType>(
@@ -67,25 +92,7 @@ export function createClaude(signal: AbortSignal) {
           if (parsed.success && valid(parsed.data)) return parsed.data;
         }
       } catch (error) {
-        if (
-          signal.aborted ||
-          error instanceof Anthropic.APIConnectionTimeoutError ||
-          (error instanceof Anthropic.APIError && error.status === 408)
-        )
-          throw new GenerationError(
-            "Generation timed out. Try a shorter PDF or concise notes.",
-            504,
-          );
-        if (error instanceof Anthropic.APIError) {
-          if (error.status === 429 || error.status === 529)
-            throw new GenerationError("Claude is busy. Please retry in a few minutes.", 429);
-          if ([400, 401, 403, 404].includes(error.status ?? 0))
-            throw new GenerationError(
-              "Claude could not accept this request. Check the server key, model and structured output support.",
-              503,
-            );
-        }
-        throw new GenerationError("Couldn’t reach Claude. Please try again later.", 502);
+        throw claudeError(error, signal);
       }
       if (!canRetry || signal.aborted)
         throw new GenerationError(

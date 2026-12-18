@@ -1,3 +1,4 @@
+import { parseJSON, readCommand } from "@/lib/ai/request";
 import { z } from "zod";
 import { claudeConfigured, GenerationError } from "@/lib/ai/claude";
 import { authorize, privateHeaders, problem } from "@/lib/documents/server";
@@ -77,40 +78,16 @@ export async function GET(request: Request, context: Context) {
   return json({ versions: data.slice(0, 10), more: data.length > 10 });
 }
 
-function parseJSON(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
-}
-
-async function readCommand(request: Request) {
-  const limit = 128 * 1024;
-  if (request.headers.get("content-type")?.split(";")[0] !== "application/json" || !request.body)
-    return problem("Send a JSON request.", 415);
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > limit) {
-      await reader.cancel();
-      return problem("Notes are too large to save.", 413);
-    }
-    chunks.push(value);
-  }
-  const parsed = command.safeParse(parseJSON(Buffer.concat(chunks).toString()));
-  return parsed.success ? parsed.data : problem("Check the selected style and notes content.", 400);
-}
-
 export async function POST(request: Request, context: Context) {
   try {
     const entry = await documentAccess(request, context);
     if (entry instanceof Response) return entry;
-    const body = await readCommand(request);
+    const body = await readCommand(
+      request,
+      command,
+      128 * 1024,
+      "Check the selected style and notes content.",
+    );
     if (body instanceof Response) return body;
     const { client, owner, id, title, pages } = entry;
     const { style } = body;
