@@ -31,6 +31,7 @@ test("private PDF migration restricts objects, text and pipeline writes across t
     grant select,insert,update,delete on storage.objects to authenticated,anon,service_role;
     create policy existing_permissive on storage.objects for all using(true) with check(true);
   `);
+  const legacy = crypto.randomUUID();
   for (const name of [
     "20261218000100_learning_foundation",
     "20261219000100_profiles_and_study_records",
@@ -41,8 +42,34 @@ test("private PDF migration restricts objects, text and pipeline writes across t
     "20261219000600_flashcard_decks",
     "20261219000700_spaced_repetition",
   ]) {
+    if (name === "20261219000600_flashcard_decks") {
+      await db.exec(`
+        insert into public.documents(id,user_id,title,original_filename,file_type,file_size,storage_path,status,extracted_text,page_count)
+          values ('${legacy}','${a}','Legacy','old.pdf','application/pdf',123,'${a}/${legacy}/source.pdf','ready','Old',1);
+        insert into public.flashcards(user_id,document_id,front,back,review_at) values
+          ('${a}','${legacy}','A','Alpha','2099-01-01T00:00:00Z'),
+          ('${a}','${legacy}','B','Beta',null);`);
+    }
     await db.exec(readFileSync("supabase/migrations/" + name + ".sql", "utf8"));
   }
+  await t.test(
+    "upgrading preserves legacy cards, their owner and future review times",
+    async () => {
+      assert.deepEqual(
+        await rows(`select d.title,c.front,c.back,c.review_at<=now() as due,
+        c.review_at='2099-01-01T00:00:00Z' as scheduled
+        from flashcards c join flashcard_decks d on c.deck_id=d.id
+        where d.user_id='${a}' and d.document_id='${legacy}' order by c.front`),
+        [
+          { title: "Legacy", front: "A", back: "Alpha", due: false, scheduled: true },
+          { title: "Legacy", front: "B", back: "Beta", due: true, scheduled: false },
+        ],
+      );
+      await db.exec(`delete from public.documents where id='${legacy}'`);
+      assert.deepEqual(await rows("select id from flashcard_decks"), []);
+      assert.deepEqual(await rows("select id from flashcards"), []);
+    },
+  );
   assert.deepEqual(
     await rows(
       "select public,file_size_limit::int,allowed_mime_types from storage.buckets where id='learnova-documents'",
