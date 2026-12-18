@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 
 // Run the production Next.js handler, including Proxy and Server Actions,
 // without listening on a port or connecting to a real Supabase project.
-export async function startApp({ claude } = {}) {
+export async function startApp({ claude, tutor } = {}) {
   process.env.NODE_ENV = "production";
   process.env.NEXT_TELEMETRY_DISABLED = "1";
   process.env.SITE_URL = "http://localhost:3000";
@@ -49,6 +49,8 @@ export async function startApp({ claude } = {}) {
       assert.ok(issued.has(req.headers.get("authorization")));
       assert.equal(req.headers.get("apikey"), process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
     }
+    if (tutor && /^\/rest\/v1\/(chat_|rpc\/(claim_tutor|save_tutor))/.test(url.pathname))
+      return tutor(req, url, user, records);
     const json = (body, status = 200) => Response.json(body, { status });
     switch (url.pathname) {
       case "/rest/v1/rpc/claim_notes_generation":
