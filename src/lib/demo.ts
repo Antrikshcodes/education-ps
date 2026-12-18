@@ -23,11 +23,14 @@ export const sessions = [
 ];
 
 export const studyWeek = [
-  { day: "Mon", minutes: 45 },
-  { day: "Tue", minutes: 60 },
-  { day: "Wed", minutes: 35 },
-  { day: "Thu", minutes: 70 },
-  { day: "Fri", minutes: 30 },
-  { day: "Sat", minutes: 0 },
-  { day: "Sun", minutes: 0 },
+  { day: "Mon", minutes: 105 },
+  { day: "Tue", minutes: 65 },
+  { day: "Wed", minutes: 135 },
+  { day: "Thu", minutes: 90 },
+  { day: "Fri", minutes: 160 },
+  { day: "Sat", minutes: 75 },
+  { day: "Sun", minutes: 120 },
 ];
+
+export const studyMinutes = studyWeek.reduce((sum, day) => sum + day.minutes, 0);
+export const studyTime = Math.floor(studyMinutes / 60) + "h " + (studyMinutes % 60) + "m";
