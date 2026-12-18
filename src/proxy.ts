@@ -52,6 +52,7 @@ export const config = {
     "/analytics/:path*",
     "/settings/:path*",
     "/ai-tutor/:path*",
+    "/quizzes/:path*",
     "/flashcards/:path*",
     "/login",
     "/signup",

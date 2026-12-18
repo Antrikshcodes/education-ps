@@ -6,6 +6,7 @@ const workspace = [
   "/dashboard",
   "/library",
   "/ai-tutor",
+  "/quizzes",
   "/planner",
   "/flashcards",
   "/analytics",

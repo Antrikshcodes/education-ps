@@ -11,7 +11,7 @@ export const nameSchema = z
 export function destination(value: unknown): Route {
   if (
     typeof value === "string" &&
-    /^\/(dashboard|planner|settings|ai-tutor|flashcards|analytics|library(?:\/[a-z0-9-]+(?:\/notes)?)?)$/.test(
+    /^\/(dashboard|planner|settings|ai-tutor|quizzes(?:\/[0-9a-f-]{36})?|flashcards|analytics|library(?:\/[a-z0-9-]+(?:\/notes)?)?)$/.test(
       value,
     )
   ) {

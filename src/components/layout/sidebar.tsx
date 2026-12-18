@@ -3,6 +3,7 @@
 import {
   CalendarDays,
   ChartColumn,
+  ClipboardCheck,
   ChevronRight,
   Layers,
   LayoutDashboard,
@@ -20,6 +21,7 @@ const navigation = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/library", label: "My Library", icon: LibraryBig },
   { href: "/ai-tutor", label: "AI Tutor", icon: MessageCircleMore },
+  { href: "/quizzes", label: "Quizzes", icon: ClipboardCheck },
   { href: "/planner", label: "Study Planner", icon: CalendarDays },
   { href: "/flashcards", label: "Flashcards", icon: Layers },
   { href: "/analytics", label: "Analytics", icon: ChartColumn },
