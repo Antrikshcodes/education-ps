@@ -17,7 +17,7 @@ export function Generator({ documents, configured }: { documents: Source[]; conf
   const router = useRouter();
   const [draft, setDraft] = useState<Signed>();
   const [topic, setTopic] = useState(false);
-  const { run, busy, error, transition } = useCardAction();
+  const { run, busy, error, transition, clearError } = useCardAction();
   function generate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -178,7 +178,10 @@ export function Generator({ documents, configured }: { documents: Source[]; conf
               type="button"
               variant="ghost"
               disabled={busy}
-              onClick={() => setDraft(undefined)}
+              onClick={() => {
+                clearError();
+                setDraft(undefined);
+              }}
             >
               Discard preview
             </Button>

@@ -32,5 +32,5 @@ export function useCardAction() {
       setSaving(false);
     }
   }
-  return { run, busy: pending || saving, error, transition };
+  return { run, busy: pending || saving, error, transition, clearError: () => setError("") };
 }

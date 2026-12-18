@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -23,12 +23,38 @@ type Props = {
   names: Record<string, string>;
 };
 
+// Only bookmark unscheduled practice. A fresh review always follows the
+// server's due order, including any cards that became overdue while away.
+const subscribe = () => () => {};
+function bookmark(key: string, id?: string) {
+  try {
+    if (id === "") localStorage.removeItem(key);
+    else if (id) localStorage.setItem(key, id);
+    else return localStorage.getItem(key);
+  } catch {
+    // Browsing still works with local storage disabled.
+  }
+  return null;
+}
+
 export function Study({ cards, browse, today, due, names }: Props) {
   const [remaining, setRemaining] = useState(cards);
-  const [index, setIndex] = useState(0);
+  const storageKey = "learnova:browse:" + cards[0]?.deck_id;
+  const savedCard = useSyncExternalStore(
+    subscribe,
+    () => (browse ? bookmark(storageKey) : null),
+    () => null,
+  );
+  const [position, setIndex] = useState<number>();
+  const index =
+    position ??
+    Math.max(
+      0,
+      cards.findIndex((c) => c.id === savedCard),
+    );
   const [back, flip] = useState(false);
   const [next, setNext] = useState("");
-  const { busy, error, run } = useCardAction();
+  const { busy, error, run, clearError } = useCardAction();
   const card = remaining[index];
   const reviewed = cards.length - remaining.length;
   const progress = browse ? index + 1 : reviewed;
@@ -37,8 +63,10 @@ export function Study({ cards, browse, today, due, names }: Props) {
     if (busy || !card) return;
     const target = index + delta;
     if (target < 0 || target >= remaining.length) return;
+    clearError();
     flip(false);
     setIndex(target);
+    if (browse) bookmark(storageKey, remaining[target].id);
   }
   function rate(rating: Rating) {
     if (!back || browse || busy || !card) return;
@@ -212,7 +240,9 @@ export function Study({ cards, browse, today, due, names }: Props) {
         </Button>
         {browse && index === cards.length - 1 ? (
           <Button asChild>
-            <Link href="/flashcards">Finish</Link>
+            <Link href="/flashcards" onClick={() => bookmark(storageKey, "")}>
+              Finish
+            </Link>
           </Button>
         ) : (
           <Button
