@@ -2,17 +2,21 @@
 
 Learnova aims to help students turn their own course materials into a study routine. The planned workflow connects PDF readings to personalized notes, tutoring, recall practice and progress tracking.
 
-## Phase 1 scope
+## Phase 2 scope
 
 | Route | What works today |
 | --- | --- |
-| `/` | Landing page with a product overview, in-page navigation, expandable FAQ and links to the demo |
-| `/dashboard` | Sample daily goal, weekly study time, recent materials and sessions |
-| `/library` | Local filtering of sample titles and courses, with a resettable empty state |
-| `/planner` | Read-only view of the same sample sessions shown on the dashboard |
-| `/settings` | Preview of where profile and study preferences will live |
+| `/` | Product introduction, in-page navigation, FAQ and links to the demo |
+| `/dashboard` | Four statistics, two in-progress readings, today’s tasks, recent materials and a seven-day activity chart |
+| `/library` | Local filters by title, course and file type. Upload Material leads here to explain the preview. |
+| `/library/[slug]` | Five prerendered sample readings with progress and prompts for paper practice |
+| `/planner` | Checkboxes and task completion shared with the dashboard during client navigation |
+| `/analytics` | Weekly totals and activity using the same snapshot as the dashboard |
+| `/ai-tutor`, `/flashcards`, `/settings` | Preview pages with links back to the working demo |
 
-The demo accepts no files, creates no account and persists no changes. The study tools described on the landing page are planned features.
+Use Control+K or Command+K to focus search. Enter opens the first match, the arrow keys move between results and Escape dismisses the list. Notifications and material actions open keyboard-accessible popovers.
+
+The workspace accepts no files, creates no account and calls no backend. Task changes and notification state reset on refresh. Study statistics and reading progress are fixed examples, independent of task changes.
 
 ## Local development
 
