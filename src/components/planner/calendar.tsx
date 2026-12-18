@@ -86,7 +86,7 @@ export function Schedule({
         }).format(new Date(anchor))
       : view === "Day"
         ? dateLabel(anchor)
-        : dateLabel(start) + " – " + dateLabel(days[6]);
+        : dateLabel(start) + " – " + dateLabel(plus(start, 6));
   function event(t: Task, time: string, compact: boolean) {
     const info = [
       time,
