@@ -1,4 +1,4 @@
-import { ArrowLeft, Download, BookOpen } from "lucide-react";
+import { ArrowLeft, Download, BookOpen, MessageCircleMore } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireViewer } from "@/lib/viewer";
@@ -45,6 +45,14 @@ export async function DocumentDetails({ id, page }: { id: string; page: number }
           <Button asChild>
             <Link href={`/library/${id}/notes`}>
               <BookOpen /> Study notes
+            </Link>
+          </Button>
+        )}
+        {item.status === "ready" && pages && (
+          <Button asChild variant="outline">
+            <Link prefetch={false} href={`/ai-tutor?document=${id}`}>
+              <MessageCircleMore />
+              Ask AI Tutor
             </Link>
           </Button>
         )}
