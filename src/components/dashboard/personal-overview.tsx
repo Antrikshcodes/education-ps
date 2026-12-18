@@ -1,3 +1,5 @@
+import { Summary } from "@/components/flashcards/summary";
+import { overview } from "@/lib/flashcards/store";
 import { QuizHistory } from "@/components/quiz/history";
 import { summaryFields } from "@/lib/quiz/store";
 import Link from "next/link";
@@ -82,7 +84,8 @@ export async function PersonalOverview() {
       ?.from("documents")
       .select("id,title,progress,status", { count: "exact" })
       .eq("user_id", viewer.id);
-  const [quizzes, recent, current] = await Promise.all([
+  const [flashcards, quizzes, recent, current] = await Promise.all([
+    client ? overview(client) : null,
     client
       ?.from("quiz_sessions")
       .select(summaryFields)
@@ -130,6 +133,10 @@ export async function PersonalOverview() {
           title="No activity to chart yet"
           detail="Weekly activity will appear once session tracking is available."
         />
+      </section>
+      <section className="col-span-full flex min-w-0 flex-col gap-3">
+        <SectionHeading title="Flashcards" href="/flashcards" label="My decks" />
+        <Summary data={flashcards} />
       </section>
       <section className="col-span-full flex min-w-0 flex-col gap-3">
         <SectionHeading title="Recent quizzes" href="/quizzes" label="All quizzes" />
