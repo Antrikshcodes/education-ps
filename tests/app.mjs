@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 
 // Run the production Next.js handler, including Proxy and Server Actions,
 // without listening on a port or connecting to a real Supabase project.
-export async function startApp({ claude, tutor, flashcards } = {}) {
+export async function startApp({ claude, tutor, flashcards, planner } = {}) {
   process.env.NODE_ENV = "production";
   process.env.NEXT_TELEMETRY_DISABLED = "1";
   process.env.SITE_URL = "http://localhost:3000";
@@ -48,6 +48,10 @@ export async function startApp({ claude, tutor, flashcards } = {}) {
     if (url.pathname === "/rest/v1/documents" || url.pathname.startsWith("/storage/"))
       return documents.handle(req, url);
     if (url.pathname === "/rest/v1/quiz_sessions") return quizzes(req, url);
+    if (planner && url.pathname === "/rest/v1/rpc/planner_change") {
+      assert.ok(req.headers.get("apikey") === process.env.SUPABASE_SERVICE_ROLE_KEY);
+      return planner(req, "planner_change", user);
+    }
     if (flashcards && url.pathname === "/rest/v1/rpc/save_flashcard_deck") {
       assert.ok(req.headers.get("apikey") === process.env.SUPABASE_SERVICE_ROLE_KEY);
       return flashcards(req, url, user);
@@ -56,6 +60,16 @@ export async function startApp({ claude, tutor, flashcards } = {}) {
       assert.ok(issued.has(req.headers.get("authorization")));
       assert.equal(req.headers.get("apikey"), process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
     }
+    if (planner && /^\/rest\/v1\/rpc\/(planner_|claim_planner)/.test(url.pathname))
+      return planner(req, url.pathname.split("/").at(-1), user);
+    if (url.pathname === "/rest/v1/rpc/planner_snapshot")
+      return Response.json({
+        now: new Date().toISOString(),
+        revision: 0,
+        plans: [],
+        tasks: [],
+        sessions: [],
+      });
     if (flashcards && url.pathname.includes("flashcard")) return flashcards(req, url, user);
     if (url.pathname === "/rest/v1/rpc/flashcard_overview")
       return Response.json({ today: 0, decks: [] });
