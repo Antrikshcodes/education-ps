@@ -5,7 +5,7 @@ import { FileText, LoaderCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { Settings } from "@/lib/quiz/schema";
-import { startQuiz, useQuizAction } from "./actions";
+import { useQuizAction } from "./actions";
 
 const field =
   "mt-2 block h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm font-normal";
@@ -35,7 +35,7 @@ export function QuizSetup({
 }) {
   const [settings, change] = useState(defaults);
   const [document, select] = useState(documents[0].id);
-  const { busy, error, run } = useQuizAction();
+  const { busy, error, run, startQuiz } = useQuizAction();
   return (
     <Card className="p-5 sm:p-7">
       <form

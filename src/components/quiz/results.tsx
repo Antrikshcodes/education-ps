@@ -125,7 +125,7 @@ export function Results({ quiz }: { quiz: Attempt }) {
             <Link href={`/library/${quiz.document_id}`}>Return to document</Link>
           </Button>
           <Button asChild variant="link">
-            <a href={`/quizzes?document=${quiz.document_id}`}>Generate another quiz</a>
+            <Link href={`/quizzes?document=${quiz.document_id}`}>Generate another quiz</Link>
           </Button>
         </div>
       </Card>
