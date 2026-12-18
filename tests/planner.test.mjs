@@ -140,3 +140,8 @@ test("timer display restores accumulated milliseconds after refresh and holds wh
   assert.equal(elapsed({ running_since: data.now, elapsed_ms: 1200 }, now + 30500), 31700);
   assert.equal(elapsed({ running_since: null, elapsed_ms: 1200 }, now + 30500), 1200);
 });
+
+test("plan creation uses the earlier exam when the target date is later", () => {
+  const create = { action: "plan", revision: 0, plan: input };
+  assert.deepEqual(validate({ ...data, plans: [] }, create), create);
+});

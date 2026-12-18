@@ -159,7 +159,7 @@ export function validate(data: Snapshot, cmd: Command) {
           task_type: "study",
           priority: "medium",
           duration_minutes: plan.availability.length,
-          due_date: plan.end_date,
+          due_date: deadline({ ...plan, id: "new" }),
         },
       )
     )
