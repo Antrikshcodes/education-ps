@@ -1,0 +1,144 @@
+import { once } from "node:events";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Duplex } from "node:stream";
+import { randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+
+// Run the production Next.js handler, including Proxy and Server Actions,
+// without listening on a port or connecting to a real Supabase project.
+export async function startApp() {
+  process.env.NODE_ENV = "production";
+  process.env.NEXT_TELEMETRY_DISABLED = "1";
+  process.env.SITE_URL = "http://localhost:3000";
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://fixture.invalid";
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_" + randomUUID();
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "";
+  const user = { id: randomUUID(), email: "reader@example.invalid", user_metadata: {} };
+  const issued = new Set();
+  const session = () => ({
+    access_token: randomUUID(),
+    refresh_token: randomUUID(),
+    expires_in: 3600,
+    token_type: "bearer",
+    user,
+  });
+  const calls = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input, options) => {
+    const req = new Request(input, options);
+    const url = new URL(req.url);
+    assert.equal(url.origin, "https://fixture.invalid");
+    calls.push(url.pathname);
+    const json = (body, status = 200) => Response.json(body, { status });
+    switch (url.pathname) {
+      case "/auth/v1/signup": {
+        const body = await req.json();
+        assert.equal(body.data.display_name, "Test Reader");
+        assert.equal(url.searchParams.get("redirect_to"), "http://localhost:3000/auth/callback");
+        assert.ok(body.code_challenge);
+        return json(user);
+      }
+      case "/auth/v1/token": {
+        const body = await req.json();
+        if (url.searchParams.get("grant_type") === "pkce") {
+          if (!body.code_verifier || body.auth_code !== "valid")
+            return json({ message: "Invalid" }, 400);
+        } else if (body.email !== user.email && !body.refresh_token) {
+          return json({ message: "Invalid credentials" }, 400);
+        }
+        const current = session();
+        issued.add("Bearer " + current.access_token);
+        return json(current);
+      }
+      case "/auth/v1/user":
+        return issued.has(req.headers.get("authorization"))
+          ? json(user)
+          : json({ message: "Invalid session" }, 401);
+      case "/rest/v1/profiles":
+        assert.equal(url.searchParams.get("id"), "eq." + user.id);
+        return json([{ display_name: "Test Reader" }]);
+      case "/auth/v1/logout":
+        return new Response(null, { status: 204 });
+      default:
+        throw new Error("Unhandled fixture path " + url.pathname);
+    }
+  };
+  const { default: next } = await import("next");
+  const app = next({ dev: false, hostname: "localhost", port: 3000, dir: process.cwd() });
+  await app.prepare();
+
+  async function request(url, { cookie = "", form } = {}) {
+    const chunks = [];
+    const socket = new Duplex({
+      highWaterMark: 4194304,
+      read() {},
+      write(chunk, encoding, done) {
+        done();
+      },
+    });
+    const req = new IncomingMessage(socket);
+    const headers = { host: "localhost:3000", cookie };
+    if (form) {
+      const payload = new Response(form);
+      const bytes = Buffer.from(await payload.arrayBuffer());
+      headers["content-type"] = payload.headers.get("content-type");
+      headers["content-length"] = String(bytes.length);
+      headers.origin = "http://localhost:3000";
+      req.push(bytes);
+    }
+    Object.assign(req, {
+      url,
+      headers,
+      rawHeaders: Object.entries(headers).flat(),
+      method: form ? "POST" : "GET",
+      httpVersion: "1.1",
+      httpVersionMajor: 1,
+      httpVersionMinor: 1,
+      complete: true,
+    });
+    req.push(null);
+    const res = new ServerResponse(req);
+    res.assignSocket(socket);
+    for (const name of ["write", "end"]) {
+      const original = res[name];
+      res[name] = function (chunk, ...args) {
+        if (chunk) chunks.push(Buffer.from(chunk));
+        return original.call(this, chunk, ...args);
+      };
+    }
+    const done = once(res, "finish");
+    await app.getRequestHandler()(req, res);
+    await done;
+    socket.destroy();
+    const setCookies = [res.getHeader("set-cookie")].flat().filter(Boolean);
+    return {
+      html: Buffer.concat(chunks).toString(),
+      status: res.statusCode,
+      headers: res.getHeaders(),
+      location: res.getHeader("location"),
+      cookie: setCookies.map((item) => item.split(";")[0]).join("; "),
+    };
+  }
+
+  return {
+    request,
+    calls,
+    user,
+    async close() {
+      await app.close();
+      globalThis.fetch = original;
+    },
+  };
+}
+
+export function formFor(html, values) {
+  const data = new FormData();
+  for (const [, name, value] of html.matchAll(
+    /<input type="hidden" name="([^"]+)"(?: value="([^"]*)")?/g,
+  )) {
+    data.set(name, (value || "").replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
+  }
+  assert.ok([...data.keys()].some((name) => name.startsWith("$ACTION_")));
+  for (const [name, value] of Object.entries(values)) data.set(name, value);
+  return data;
+}

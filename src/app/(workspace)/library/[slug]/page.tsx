@@ -5,12 +5,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
 import { materials } from "@/lib/demo";
 
-export const dynamicParams = false;
 export const metadata = { title: "Study material" };
-
-export function generateStaticParams() {
-  return materials.map(({ slug }) => ({ slug }));
-}
 
 export default async function MaterialPage({ params }: PageProps<"/library/[slug]">) {
   const { slug } = await params;

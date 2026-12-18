@@ -37,8 +37,8 @@ export function Header() {
             variant="secondary"
             className="h-9 gap-1.5 px-3 text-[13px] sm:h-11 sm:gap-2 sm:px-5 sm:text-sm"
           >
-            <Link href="/dashboard">
-              Dashboard <ArrowUpRight />
+            <Link href="/login">
+              Sign in <ArrowUpRight />
             </Link>
           </Button>
           <MobileMenu>

@@ -1,28 +1,44 @@
-import { SlidersHorizontal } from "lucide-react";
-import Link from "next/link";
+import { LogOut } from "lucide-react";
+import { signOut } from "@/app/auth/actions";
+import { ProfileForm } from "@/components/auth/profile-form";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { supabaseConfig } from "@/lib/env.server";
+import { requireViewer } from "@/lib/viewer";
 
 export const metadata = { title: "Settings" };
 
-export default function SettingsPage() {
+export default async function SettingsPage({ searchParams }: PageProps<"/settings">) {
+  const viewer = await requireViewer();
+  const config = supabaseConfig();
+  const query = await searchParams;
   return (
     <>
-      <PageHeader title="Settings" description="Profile and study preferences" />
-      <Card>
-        <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
-          <div className="grid size-14 place-items-center rounded-xl bg-accent text-accent-foreground">
-            <SlidersHorizontal />
+      <PageHeader title="Settings" description="Manage your profile and account." />
+      <Card className="max-w-xl">
+        <CardContent className="space-y-6">
+          <div>
+            <h2 className="text-xl">Your profile</h2>
+            <p className="mt-1 text-sm break-all text-muted-foreground">{viewer.email}</p>
           </div>
-          <h2 className="text-xl">Preferences are coming soon</h2>
-          <p className="max-w-sm text-sm leading-6 text-muted-foreground">
-            This preview uses a sample profile. You’ll be able to set your own study goals when
-            accounts are available.
-          </p>
-          <Button asChild variant="outline">
-            <Link href="/dashboard">Back to dashboard</Link>
-          </Button>
+          {viewer.hasProfile && config ? (
+            <ProfileForm config={config} id={viewer.id} name={viewer.name} />
+          ) : (
+            <p role="alert" className="text-sm text-destructive">
+              Your profile is unavailable. Refresh to try again.
+            </p>
+          )}
+          <form action={signOut} className="border-t pt-5">
+            {query.error === "signout" && (
+              <p role="alert" className="mb-3 text-sm text-destructive">
+                Sign-out failed. Please try again.
+              </p>
+            )}
+            <Button variant="outline" type="submit">
+              <LogOut /> Sign out
+            </Button>
+          </form>
         </CardContent>
       </Card>
     </>

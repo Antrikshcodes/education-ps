@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { test } from "node:test";
+import { startApp, formFor } from "./app.mjs";
+import { test, after } from "node:test";
 
 const workspace = [
   "/dashboard",
@@ -11,18 +11,32 @@ const workspace = [
   "/analytics",
   "/settings",
 ];
-const buildRoot = ".next/server/app";
-const readings = readdirSync(buildRoot + "/library")
-  .filter((file) => file.endsWith(".html"))
-  .map((file) => "/library/" + file.slice(0, -5));
+const readings = [
+  "attention",
+  "eigenvalues",
+  "linear-transformations",
+  "memory-and-cognition",
+  "sorting-algorithms",
+].map((slug) => "/library/" + slug);
 const pages = ["/", ...workspace, ...readings];
-
+const app = await startApp();
+after(() => app.close());
+const { request, user } = app;
+const login = await request("/login");
+const credentials = { email: user.email, password: crypto.randomUUID() };
+const signedIn = await request("/login", { form: formFor(login.html, credentials) });
+assert.equal(signedIn.status, 303);
+assert.equal(signedIn.location, "/dashboard");
+assert.ok(signedIn.cookie);
+const session = { cookie: signedIn.cookie };
+const rendered = new Map();
+for (const path of pages) {
+  const response = await request(path, session);
+  assert.equal(response.status, 200, path);
+  rendered.set(path, response.html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, ""));
+}
 function markup(page) {
-  const slug = page.slice(1) || "index";
-  return readFileSync(buildRoot + "/" + slug + ".html", "utf8").replace(
-    /<script\b[^>]*>[\s\S]*?<\/script>/g,
-    "",
-  );
+  return rendered.get(page);
 }
 
 for (const page of pages) {
@@ -38,7 +52,7 @@ for (const page of pages) {
       if (target.startsWith("#")) {
         assert.ok(html.includes('id="' + target.slice(1) + '"'), "Missing " + target);
       } else {
-        assert.ok(pages.includes(target), "Unknown route " + target);
+        assert.ok(pages.includes(target) || target === "/login", "Unknown route " + target);
       }
     }
 
@@ -82,4 +96,116 @@ test("planner and dashboard start with the same four sample tasks", () => {
   assert.equal(plan, tasks("/dashboard"));
   assert.equal(plan.match(/type="checkbox"/g)?.length, 4);
   assert.equal(plan.match(/checked=""/g)?.length, 1);
+});
+
+test("all workspace routes require a session, including direct reading links", async () => {
+  for (const page of [...workspace, ...readings]) {
+    const result = await request(page);
+    assert.equal(result.status, 303, page);
+    assert.equal(result.location, "/login?next=" + encodeURIComponent(page));
+    assert.match(result.headers["cache-control"], /no-store/);
+    assert.doesNotMatch(result.html, /Test Reader|Sample study data/);
+  }
+});
+
+test("workspace renders the signed-in profile and no fictional identity", async () => {
+  assert.match(markup("/dashboard"), /Test Reader/);
+  assert.match(markup("/settings"), /reader@example.invalid/);
+  assert.doesNotMatch(markup("/dashboard"), /Aarav|Demo student/);
+  assert.match(markup("/settings"), /Sign out/);
+  const response = await request("/login?next=%2Fplanner", session);
+  assert.equal(response.location, "/planner");
+});
+
+test("credentials, protected destinations and malicious return URLs", async () => {
+  const bad = await request("/login", {
+    form: formFor(login.html, { ...credentials, email: "unknown@example.invalid" }),
+  });
+  assert.match(bad.html, /Sign-in failed/);
+  assert.equal(bad.cookie, "");
+  for (const next of [
+    "https://outside.invalid",
+    "//outside.invalid",
+    "/\\outside.invalid",
+    "/library/attention",
+  ]) {
+    const response = await request("/login", {
+      form: formFor(login.html, { ...credentials, next }),
+    });
+    assert.equal(response.location, next === "/library/attention" ? next : "/dashboard");
+  }
+});
+
+test("signup validates input, writes PKCE verifier and exchanges confirmation code", async () => {
+  const page = await request("/signup");
+  const fields = { ...credentials, name: "Test Reader" };
+  const invalid = await request("/signup", {
+    form: formFor(page.html, { ...fields, password: "short" }),
+  });
+  assert.match(invalid.html, /Use at least 8 characters/);
+  const signup = await request("/signup", { form: formFor(page.html, fields) });
+  assert.match(signup.html, /Check your inbox/);
+  assert.match(signup.cookie, /code-verifier=/);
+  const callback = await request("/auth/callback?code=valid&next=//outside.invalid", {
+    cookie: signup.cookie,
+  });
+  assert.equal(callback.location, "http://localhost:3000/dashboard");
+  assert.match(callback.headers["cache-control"], /no-store/);
+  assert.ok(callback.cookie.includes("auth-token="));
+  const expired = await request("/auth/callback?code=expired", { cookie: signup.cookie });
+  assert.equal(expired.location, "http://localhost:3000/login?error=confirmation");
+  const missing = await request("/auth/callback");
+  assert.equal(missing.location, expired.location);
+});
+
+test("sign out clears session cookies and returns to login", async () => {
+  const response = await request("/settings", {
+    ...session,
+    form: formFor(markup("/settings"), {}),
+  });
+  assert.equal(response.location, "/login");
+  assert.ok(app.calls.includes("/auth/v1/logout"));
+  assert.match(response.cookie, /auth-token=(;|$)/);
+  assert.equal((await request("/dashboard", { cookie: response.cookie })).status, 303);
+});
+
+test("missing or private keys disable account access without exposing values", async () => {
+  const original = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  try {
+    for (const key of ["", "sb_secret_" + crypto.randomUUID()]) {
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = key;
+      const page = await request("/login");
+      assert.match(page.html, /awaiting setup/);
+      if (key) assert.ok(!page.html.includes(key));
+      assert.equal((await request("/dashboard", session)).status, 303);
+    }
+  } finally {
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = original;
+  }
+});
+
+test("expired sessions rotate the cookie and disable caching before rendering", async () => {
+  const [name, encoded] = session.cookie.split("=");
+  assert.ok(encoded.startsWith("base64-"));
+  const saved = JSON.parse(Buffer.from(encoded.slice(7), "base64url").toString());
+  saved.expires_at = 1;
+  const expired = name + "=base64-" + Buffer.from(JSON.stringify(saved)).toString("base64url");
+  const count = app.calls.filter((path) => path === "/auth/v1/token").length;
+  const result = await request("/dashboard", { cookie: expired });
+  assert.equal(result.status, 200);
+  assert.match(result.headers["cache-control"], /no-store/);
+  assert.ok(result.cookie.includes("auth-token=") && result.cookie !== expired);
+  assert.equal(app.calls.filter((path) => path === "/auth/v1/token").length, count + 1);
+  assert.match(result.html, /Test Reader/);
+});
+
+test("a cookie claiming a user without a verified access token cannot open the workspace", async () => {
+  const [name, encoded] = session.cookie.split("=");
+  const saved = JSON.parse(Buffer.from(encoded.slice(7), "base64url").toString());
+  saved.access_token = crypto.randomUUID();
+  const tampered = name + "=base64-" + Buffer.from(JSON.stringify(saved)).toString("base64url");
+  const result = await request("/dashboard", { cookie: tampered });
+  assert.equal(result.status, 303);
+  assert.equal(result.location, "/login?next=%2Fdashboard");
+  assert.doesNotMatch(result.html, /Test Reader|Sample study data/);
 });

@@ -1,5 +1,4 @@
 // All content is illustrative. No uploads, account or remote requests are involved.
-export const student = { name: "Aarav Mehta", firstName: "Aarav", avatar: "/aarav.webp" };
 
 export const materials = [
   {
