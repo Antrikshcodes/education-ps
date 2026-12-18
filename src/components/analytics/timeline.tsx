@@ -40,7 +40,10 @@ export function Timeline(props: Props) {
   const [hover, highlight] = useState<number | null>(null);
   const [offset, page] = useState(0);
   const { points, width } = series(props, metric);
-  const max = props.quiz ? 100 : Math.max(1, ...points.map((p) => p.amount ?? 0));
+  // Keep the midpoint label integral even for just one session or review.
+  const unit = metric === "ms" ? 120000 : 2;
+  const peak = Math.max(1, ...points.map((p) => p.amount ?? 0));
+  const max = props.quiz ? 100 : Math.ceil(peak / unit) * unit;
   const latest = points.findLastIndex((p) => p.amount !== null && (props.quiz || p.amount > 0));
   const index = hover ?? Math.max(0, latest);
   const item = points[index] ?? points[0];
@@ -49,7 +52,9 @@ export function Timeline(props: Props) {
     (p.from === p.to ? "" : " – " + p.to) +
     " · " +
     (p.amount === null ? "No quizzes" : value(metric, p.amount)) +
-    (props.quiz && p.attempts ? " across " + p.attempts + " attempts" : "");
+    (props.quiz && p.attempts
+      ? " across " + p.attempts + (p.attempts === 1 ? " attempt" : " attempts")
+      : "");
   const line = points.flatMap((p, i) =>
     p.amount === null ? [] : [[((i + 0.5) * 100) / points.length, 100 - p.amount]],
   );
