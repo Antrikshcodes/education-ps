@@ -35,6 +35,14 @@ export async function verifyPlanner(db, a, b) {
   await assert.rejects(change(0, { action: "plan", plan }), { code: "PT409" });
   await role(a);
   const [{ id: plan_id }] = (await read()).plans;
+  const context = async () => (await rows(`select planner_context('${plan_id}') as data`))[0].data;
+  const quota = async () => (await rows("select claim_planner_generation() as ok"))[0].ok;
+  for (let i = 0; i < 5; i++) assert.equal(await quota(), true);
+  assert.equal(await quota(), false);
+  await db.exec(`reset role;insert into topic_progress(user_id,document_id,topic_name,mastery_score)
+     select '${a}',id,'Light',90 from documents where user_id='${a}';`);
+  await role(a);
+  assert.equal((await context()).progress[0].mastery_score, 90);
   const task = {
     plan_id,
     title: "Read",
@@ -57,6 +65,7 @@ export async function verifyPlanner(db, a, b) {
   assert.equal(state.tasks.length, 1);
   const id = state.tasks[0].id;
   await role(b);
+  assert.deepEqual((await context()).progress, []);
   assert.deepEqual((await read()).tasks, []);
   assert.deepEqual((await read()).plans, []);
   await assert.rejects(rows("update study_tasks set title='bad'"), { code: "42501" });

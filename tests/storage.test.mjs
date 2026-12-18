@@ -45,6 +45,7 @@ test("private PDF migration restricts objects, text and pipeline writes across t
     "20261219000800_study_plans",
     "20261219000900_study_timer",
     "20261219001000_planner_writes",
+    "20261219001100_planner_context",
   ]) {
     if (name === "20261219000600_flashcard_decks") {
       await db.exec(`
