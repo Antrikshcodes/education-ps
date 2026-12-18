@@ -2,9 +2,9 @@
 
 Learnova aims to help students turn their own course materials into a study routine. The planned workflow connects PDF readings to personalized notes, tutoring, recall practice and progress tracking.
 
-## Phase 8 scope
+## Phase 9 scope
 
-The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. Students can generate, save and reopen Claude study notes for their own processed PDFs. Students can also ask a document-grounded tutor questions and resume saved conversations. Students can generate quizzes, save drafts, submit for objective scoring and review source evidence. Students can also generate flashcard decks from PDFs, review due cards and track mastery. Advanced activity tracking remains future work.
+The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. Students can generate, save and reopen Claude study notes for their own processed PDFs. Students can also ask a document-grounded tutor questions and resume saved conversations. Students can generate quizzes, save drafts, submit for objective scoring and review source evidence. Students can also generate flashcard decks from PDFs, review due cards and track mastery. Personal plans connect subjects, deadlines, scheduled work and timed study sessions. Advanced activity tracking remains future work.
 
 | Route | Current behavior |
 | --- | --- |
@@ -14,12 +14,14 @@ The landing page is public. Workspace routes require a verified Supabase session
 | `/auth/callback` | Exchanges a confirmation or recovery code for a cookie-backed session |
 | `/reset-password` | Requires a verified session, validates matching passwords and requests global sign-out on success |
 | `/settings` | Signed-in email, editable profile name and local sign-out |
-| `/dashboard` | Account name, avatar or initials, recent and in-progress document summaries, recent quizzes, latest percentage, completed count and flashcard activity |
+| `/dashboard` | Account name, avatar or initials, recent and in-progress document summaries, recent quizzes, latest percentage, completed count, flashcard activity and daily study progress |
 | `/dashboard?preview=1` | Phase 2 sample dashboard with four statistics, two readings, shared checklist, materials and activity chart |
 | `/library`, `/library/[slug]` | Private PDF upload, paginated document list, text reader, download and confirmed delete. The five searchable sample readings stay separate. |
 | `/library/[slug]/notes` | Private notes workspace, four styles, topic navigation, page references and saved versions |
 | `/api/documents/[id]/notes` | Authenticated generation, saving and retrieval |
-| `/planner`, `/analytics` | Sample tasks shared with the preview dashboard and an example week of activity |
+| `/planner`, `/planner?task=<uuid>` | Personal calendar, plan creation, task details, daily study goals, scheduling and timer |
+| `/api/planner` | Authenticated snapshots, task changes, schedule proposals, confirmation and timer transitions |
+| `/analytics` | Example week of activity |
 | `/ai-tutor`, `/ai-tutor?document=<uuid>` | PDF selection, tutor history, conversation, source excerpts and follow-ups |
 | `/api/tutor` | Private library, sessions, transcript retrieval and streamed questions |
 | `/quizzes`, `/quizzes/[id]` | PDF quiz configuration, attempt history, runner and review |
@@ -30,7 +32,7 @@ The landing page is public. Workspace routes require a verified Supabase session
 
 Use Control+K or Command+K to focus sample search. Enter opens the first match, the arrow keys move between results and Escape dismisses the list. Notifications and material actions open keyboard-accessible popovers.
 
-Task changes and notification state reset on refresh. Study statistics and reading progress are fixed examples, independent of task changes.
+Sample checklist changes and notification state reset on refresh. Personal planner tasks and timers persist in Supabase.
 
 ## Local development
 
@@ -48,7 +50,7 @@ Open [the local application](http://localhost:3000). The landing page and automa
 ### Connect a Supabase project
 
 1. Choose a Supabase project. Enable email and password sign-in in Authentication. Enable email confirmation for verified addresses.
-2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. Skip every migration already applied. A project up to date with Phase 7 needs only the seventh and eighth migrations. Review any local schema changes first.
+2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. Skip every migration already applied. A project up to date with Phase 8 needs only migrations nine through twelve. Review any local schema changes first.
    - [20261218000100_learning_foundation.sql](supabase/migrations/20261218000100_learning_foundation.sql) creates the original tables, profile trigger and initial policies.
    - [20261219000100_profiles_and_study_records.sql](supabase/migrations/20261219000100_profiles_and_study_records.sql) upgrades the schema in one transaction. It renames `profiles.display_name` to `full_name`, renames `notes` to `study_notes`, and moves existing `tutor_messages` into `chat_messages` with one session per owner and document. Existing filenames are derived from paths. Unknown byte counts stay null. The old column and table names are retired, so coordinate the app and SQL upgrade.
    - [20261219000200_private_pdf_library.sql](supabase/migrations/20261219000200_private_pdf_library.sql) adds extraction fields, creates the private bucket, protects Storage and restricts document writes. Run this migration with a Supabase project administrator role that can create policies on `storage.objects`. Check Storage after applying it. The `learnova-documents` bucket should be private, accept only `application/pdf`, and have a limit of 20 MiB. The project-wide upload limit must also allow 20 MiB.
@@ -57,8 +59,12 @@ Open [the local application](http://localhost:3000). The landing page and automa
    - [20261219000500_quiz_assessment.sql](supabase/migrations/20261219000500_quiz_assessment.sql) adds protected assessment data, scoring and usage limits. Clients reading quiz summaries must name permitted columns explicitly.
    - [20261219000600_flashcard_decks.sql](supabase/migrations/20261219000600_flashcard_decks.sql) groups legacy cards by owner and document, preserves deadlines, and adds private decks, review history, usage controls and transactional saves.
    - [20261219000700_spaced_repetition.sql](supabase/migrations/20261219000700_spaced_repetition.sql) adds atomic review scheduling, the ordered queue and personal totals.
+   - [20261219000800_study_plans.sql](supabase/migrations/20261219000800_study_plans.sql) adds owned plans and calendar revisions, extends existing tasks and sessions, and exposes a private snapshot.
+   - [20261219000900_study_timer.sql](supabase/migrations/20261219000900_study_timer.sql) adds the server timer transition function.
+   - [20261219001000_planner_writes.sql](supabase/migrations/20261219001000_planner_writes.sql) adds the transactional write function and overlap checks.
+   - [20261219001100_planner_context.sql](supabase/migrations/20261219001100_planner_context.sql) adds scheduling context and usage limits.
 3. Under Authentication → URL Configuration, use `http://localhost:3000` as the development Site URL. Allow `http://localhost:3000/auth/callback` as an exact redirect URL. For deployment use the HTTPS app origin and its matching callback. Keep the standard Supabase confirmation URL in both signup and password recovery email templates.
-4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that all eight migrations succeeded.
+4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that all twelve migrations succeeded.
 5. Visit `/signup` with a test account. Open the email in the same browser, change your profile name and reload. Sign out, open a protected reading URL, and sign in to check the return path. From sign-in, use **Forgot password?**, follow the latest link in the same browser, set a new password and sign back in. Use a separate browser session to check isolation with another account.
 
 | Variable | Purpose |
@@ -67,8 +73,8 @@ Open [the local application](http://localhost:3000). The landing page and automa
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public project key for the browser and request-scoped clients |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Legacy alternative to the publishable key. Leave empty on new projects. |
 | `SITE_URL` | Trusted app origin for email links and cookie security. Use `http://localhost:3000` locally and an HTTPS origin in production. Required outside development. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Required server-only secret for PDF creation, extraction writes, deletion, private quiz operations, flashcard preview signing and deck saves. Use a Supabase secret key or a legacy service_role key from the same project. Store it only in the server environment or ignored .env.local. Never paste secrets into chat or commit them. |
-| `ANTHROPIC_API_KEY` | Private Anthropic API key for study notes, tutoring, quizzes and flashcard generation. Server only. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Required server-only secret for PDF creation, extraction writes, deletion, private quiz operations, flashcard preview signing, deck saves and planner changes. Use a Supabase secret key or a legacy service_role key from the same project. Store it only in the server environment or ignored .env.local. Never paste secrets into chat or commit them. |
+| `ANTHROPIC_API_KEY` | Private Anthropic API key for study notes, tutoring, quizzes, flashcards and schedule generation. Server only. |
 | `ANTHROPIC_MODEL` | Model ID for Claude structured output. Set on the server alongside the key. |
 
 ### Authentication and sessions
@@ -93,7 +99,9 @@ Next.js Proxy refreshes and verifies cookies via Supabase Auth, forwards replace
 | `flashcard_decks` | Owner, PDF, title, generation settings and timestamps |
 | `flashcards` | Prompt, answer, type, topic, difficulty, source page and quote, counters, ease, interval, stage, last rating, last review time and next deadline in `review_at` |
 | `flashcard_reviews`, `flashcard_usage` | Private rating events with before and after intervals, and a separate per-account generation counter |
-| `quizzes`, `quiz_attempts`, `study_tasks`, `study_sessions` | Existing question sets, attempts and planner foundations retained for later phases |
+| `study_plans`, `planner_accounts` | Private courses, topics, goals, deadlines, availability, calendar revisions and generation quotas |
+| `study_tasks`, `study_sessions` | Owned scheduled tasks, priorities, status, timer state, active milliseconds and session history |
+| `quizzes`, `quiz_attempts` | Legacy question sets and attempts |
 
 Every table has RLS enabled. Anonymous clients have no grants. Authenticated users can read their own profile and edit only its name and avatar. Profile creation and deletion follow the Auth account lifecycle. The trigger uses a fixed search path and no public execute privileges. Metadata never grants permissions.
 
@@ -238,6 +246,55 @@ The Node tests cover input validation, a real PDF fixture, simulated Claude and 
 
 Exact quote checks establish source presence. They cannot prove that the model interpreted the passage correctly or detect every paraphrased duplicate. Large PDFs are sampled and topic search uses keywords. A narrow source may support fewer cards than requested. No OCR, automated reminders or advanced analytics are included.
 
+### Smart study planner
+
+Phase 9 implements personal plans, manual and AI-assisted scheduling, a shared calendar, missed-task proposals, daily progress and a persistent optional timer. The sample checklist remains in a separate collapsed section for the sample dashboard. Its local state never contributes to personal progress.
+
+**Setup and workflow**
+
+Apply migrations nine through twelve to a Phase 8 project before using the new planner. Restart the server with the existing Supabase URL, publishable key, site origin and server secret configured. Manual scheduling and timers work without Claude. AI suggestions also need both Anthropic variables and a structured-output model. No new libraries or environment variables are required.
+
+- Select **New plan**, enter the course, goal and up to twelve topics with difficulty, then choose dates, timezone, learning focus and availability. Create one plan per course. The first plan sets the shared calendar timezone.
+- Select **Add task** to schedule manually or **Generate schedule** for a draft. Inspect the proposed activities and use **Apply schedule** or **Discard**. The planner shows how many topics or moves could not fit.
+- Switch between Month, Week, Day and Agenda. The small-screen grid links dates to a compact agenda. Filter by date or status, then open an event to edit, change status, start the timer, request a different time or confirm deletion.
+- Use **Reschedule my plan** for missed tasks. The preview lists the original and replacement times. A manual edit is needed to change a task’s own deadline within the plan.
+- The dashboard and planner share a daily panel. Progress measures scheduled minutes assigned to completed tasks, excluding skipped tasks. Separately, the panel reports actual time from sessions finished that day. No streak is inferred.
+
+**Private API and persistence**
+
+GET `/api/planner` returns an authenticated snapshot with database time, calendar revision, plans, scheduled tasks and timer history. Server-rendered pages read the same snapshot under the viewer’s session. POST accepts up to 128 KiB of same-origin JSON. Each action includes the revision seen by the student. An invalid or stale request does not overwrite a newer calendar.
+
+| POST action | Behavior |
+| --- | --- |
+| `plan` | Validate course, dates, goals, topics, availability and feasibility, then create the plan |
+| `insert`, `edit`, `status`, `delete` | Validate and apply a task change or a batch of proposed activities |
+| `generate` | Produce a Claude-assisted preview without inserting tasks |
+| `suggest` | Preview deterministic moves for one task or up to 100 overdue tasks |
+| `move` | Revalidate confirmed moves against deadlines and current bookings |
+| `timer` | Start, pause, resume or finish a timed session |
+
+The API authenticates against Supabase Auth and validates input with strict Zod schemas. The account ID comes from the verified user. RLS and composite owner keys protect reads and relationships. Direct client writes to plan, task, timer and revision tables are denied. A server-only writer calls `planner_change`, which increments the owner’s revision conditionally, scopes writes by owner, checks overlaps and commits a batch together. An exception rolls back the revision and all changes. Refresh on a conflict. The original unlinked task and session rows remain stored outside the new planner. Deleting a task preserves its finished timer history with a null task link.
+
+**Scheduling and AI**
+
+Plan dates span at most 365 days from the start. Scheduling stops at the earlier of the target or exam date, inclusive. The student can set an earlier due date for a task. The allocator uses local civil dates for weekdays, day limits and Monday-based weeks. It round-trips wall times through the IANA timezone and stores UTC instants. Missing or ambiguous local times and sessions crossing a clock change are rejected. End times are calculated from the start and duration.
+
+The allocator checks the selected weekdays, study window, session count, duration, required breaks, existing tasks and daily budget. On days shared by multiple plans, the lowest applicable daily limits and largest adjacent break apply. Skipped tasks release their slots. A missed session is unfinished after its scheduled end. Suggestions prioritize earlier deadlines, then higher priority. They preserve completed tasks, active timers and occupied slots. There is no background rescheduling.
+
+The authenticated context query matches the selected subject and topics against the student’s records. The server supplies bounded progress data, up to four short note excerpts, up to eight quiz summaries, due flashcard counts and the student’s preferences to Claude. It excludes quiz answer keys and full PDFs. Topics already scheduled or completed in that plan are excluded. Mastery of at least 85 skips a topic unless matching flashcards are due.
+
+Claude proposes ordered activities and priorities using numbered eligible topics. The prompt treats record content as untrusted. Zod and topic checks reject invalid IDs, duplicate titles, missing topics and AI-supplied calendar fields. One repair attempt is allowed, with a 100-second overall generation deadline, a 3,200-token response budget per call and five generation attempts per account per ten-minute window. The server places sessions into available slots, prioritizes near deadlines and adds revision when space permits. Both the preview and confirmed schedule pass the same conflict checks.
+
+**Timer and recovery**
+
+The configurable timer tracks active time toward a 5–240 minute goal. PostgreSQL records the running timestamp and accumulated milliseconds. Pause and finish add only the last active segment. Resume begins a new segment. Finishing also marks the task complete. Unique indexes allow one open timer per user and one timer record per task. Refresh restores the current state. The browser estimates the live display from server time and a monotonic clock. Changing the device clock cannot credit extra study time. The goal is a reminder. The timer continues until paused or finished, including when the page is closed.
+
+**Verification and limits**
+
+Run the full checks below. The planner tests exercise the production Next.js handler with simulated authentication and Claude responses backed by local PostgreSQL, plus schema, DST, ownership, transaction, conflict, review and duration tests. For hosted verification use two accounts, create different plans, reject cross-owner access, check an AI preview, discard and then apply proposals, test simultaneous edits, and reload a running and paused session. Check the compact calendar on a phone and keyboard focus on desktop.
+
+The MVP loads the personal calendar in one snapshot. Refresh to retrieve changes from another tab. Matching by subject and topic can miss relevant resources. Only one calendar timezone and same-day study windows are supported. Plan availability is fixed at creation. Tasks remain editable within those bounds. An expired plan needs a new plan for future work. Automatic Pomodoro cycles, recurring events, reminders and advanced analytics are outside this implementation.
+
 ### Verification
 
 Before committing, run the checks in order.
@@ -261,7 +318,7 @@ Next.js App Router renders pages and layouts as Server Components by default. Th
 
 `src/proxy.ts` verifies the session with Supabase Auth, propagates refreshed cookies and prevents shared caching. The workspace layout and settings use the request-scoped `requireViewer()` check. Recheck authentication at any new sensitive operation and keep RLS enabled. Login, registration and local sign-out use server actions. The settings form uses the browser client to update the signed-in profile under RLS.
 
-The workspace layout keeps task state in a small React context. Client components handle navigation state, the mobile drawer, search, notifications, material actions, task completion and landing-page motion. Example records live in `src/lib/demo.ts`. Inter and the campus illustration are served locally. The account avatar falls back to initials if the profile has no usable image. The weekly chart uses semantic HTML and CSS. The mini charts are decorative SVGs.
+The workspace layout keeps sample checklist state in a small React context. Client components handle navigation state, the mobile drawer, search, notifications, material actions, task completion and landing-page motion. Example records live in `src/lib/demo.ts`. Inter and the campus illustration are served locally. The account avatar falls back to initials if the profile has no usable image. The weekly chart uses semantic HTML and CSS. The mini charts are decorative SVGs.
 
 | Path | Responsibility |
 | --- | --- |
@@ -273,6 +330,8 @@ The workspace layout keeps task state in a small React context. Client component
 | `src/app/api/quizzes/`, `src/lib/quiz/` | Generation, private attempt storage, public projections and deterministic grading |
 | `src/app/api/flashcards/`, `src/lib/flashcards/` | Validated commands, Claude generation, signed previews, queues and storage |
 | `src/components/flashcards/` | Generator, deck library, study controls, local dates and dashboard summary |
+| `src/app/api/planner/`, `src/lib/planner/` | Commands, validation, dates, slot allocation, learning context, Claude drafts and storage |
+| `src/components/planner/` | Calendar, agenda, forms, review dialogs, daily panel, workspace and timer |
 | `src/components/quiz/` | Setup, interactive runner, question feedback, results and history |
 | `src/components/tutor/` | PDF selection, transcript, history, starter questions and composer |
 | `src/components/notes/` | Style selector, version history, Markdown reader and topic navigation |
@@ -320,5 +379,7 @@ Vercel is the intended deployment target. Use this repository as the project roo
 5. **Study notes** — Claude generation, source quotes, four styles and version history.
 6. **AI Tutor** — PDF-based tutoring, streamed replies, verified excerpts and conversation history.
 7. **Quiz generation and assessment** — Document-grounded practice, draft resumption, evaluation, history and dashboard summaries.
-8. **Flashcards and spaced repetition** — PDF-based generation, private decks, scheduled reviews and dashboard totals. Planner automation and advanced analytics remain future work.
-9. **Future release** — Accessibility review, integration tests, performance checks and Vercel deployment.
+8. **Flashcards and spaced repetition** — PDF-based generation, private decks, scheduled reviews and dashboard totals.
+9. **Smart study planner** — Personal calendars, task management, AI drafts, daily progress, rescheduling and timers.
+
+**Future release** — Accessibility review, integration tests, performance checks and Vercel deployment.
