@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import mark from "@/app/icon.svg";
 
-export function Brand() {
+export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <Link
       href="/"
@@ -17,7 +17,7 @@ export function Brand() {
         width={35}
         height={35}
       />
-      Learnova
+      <span className={compact ? "md:sr-only lg:not-sr-only" : undefined}>Learnova</span>
     </Link>
   );
 }
