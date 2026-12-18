@@ -1,3 +1,6 @@
+// All content is illustrative. No uploads, account or remote requests are involved.
+export const student = { name: "Aarav Mehta", firstName: "Aarav", avatar: "/aarav.webp" };
+
 export const materials = [
   { title: "Linear transformations", course: "Linear Algebra", pages: 18, lastRead: "Today" },
   { title: "Memory and cognition", course: "Psychology", pages: 24, lastRead: "Yesterday" },
