@@ -1,4 +1,11 @@
-import { ArrowLeft, Download, BookOpen, MessageCircleMore, ClipboardCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  BookOpen,
+  MessageCircleMore,
+  ClipboardCheck,
+  Layers,
+} from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireViewer } from "@/lib/viewer";
@@ -61,6 +68,14 @@ export async function DocumentDetails({ id, page }: { id: string; page: number }
             <Link prefetch={false} href={`/quizzes?document=${id}`}>
               <ClipboardCheck />
               Create quiz
+            </Link>
+          </Button>
+        )}
+        {item.status === "ready" && pages && (
+          <Button asChild variant="outline">
+            <Link prefetch={false} href={`/flashcards?document=${id}`}>
+              <Layers />
+              Create flashcards
             </Link>
           </Button>
         )}
