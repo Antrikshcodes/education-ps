@@ -5,6 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { setupSupabase } from "./postgres.mjs";
 import { startApp, formFor } from "./app.mjs";
 const db = new PGlite();
+let clock = "2027-03-01T06:00:00Z";
 let fault = "",
   calls = 0;
 async function claude(payload) {
@@ -53,7 +54,7 @@ async function planner(req, name, user) {
   };
   const [sql, params] = funcs[name];
   const value = (await db.query("select " + sql + " as data", params)).rows[0].data;
-  if (name === "planner_snapshot") value.now = "2027-03-01T06:00:00Z";
+  if (name === "planner_snapshot") value.now = clock;
   return Response.json(value);
 }
 const app = await startApp({ planner, claude });
@@ -174,5 +175,27 @@ test("production planner handles bad AI, builds a grounded preview and persists 
   const finished = await read(post({ ...timer, event: "finish", revision: 3 }));
   assert.equal(finished.tasks[0].status, "completed");
   assert.equal(finished.sessions.length, 1);
-  assert.equal((await read(post({ action: "delete", id: card.id, revision: 4 }))).tasks.length, 1);
+  const revisionTask = finished.tasks[1];
+  const edit = {
+    action: "edit",
+    id: revisionTask.id,
+    revision: 4,
+    task: { ...preview.tasks[1], title: "Check diagrams" },
+  };
+  assert.equal((await read(post(edit))).tasks[1].title, "Check diagrams");
+  clock = "2027-03-03T07:00:00Z";
+  const suggested = await read(post({ action: "suggest", revision: 5 }));
+  assert.deepEqual(suggested.tasks, [{ id: revisionTask.id, date: "2027-03-03", time: "08:00" }]);
+  const before = await read(request(url, { cookie }));
+  assert.equal(before.revision, 5);
+  assert.equal(before.tasks[1].scheduled_at, revisionTask.scheduled_at);
+  const moved = await read(post({ action: "move", revision: 5, tasks: suggested.tasks }));
+  assert.equal(moved.tasks[0].scheduled_at, finished.tasks[0].scheduled_at);
+  assert.equal(moved.tasks[0].status, "completed");
+  assert.equal(Date.parse(moved.tasks[1].scheduled_at), Date.parse("2027-03-03T08:00Z"));
+  const status = await read(
+    post({ action: "status", id: revisionTask.id, status: "skipped", revision: 6 }),
+  );
+  assert.equal(status.tasks[1].status, "skipped");
+  assert.equal((await read(post({ action: "delete", id: card.id, revision: 7 }))).tasks.length, 1);
 });
