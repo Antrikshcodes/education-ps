@@ -1,21 +1,7 @@
-import ReactMarkdown from "react-markdown";
+import { Prose } from "@/components/ui/prose";
 import { ArrowUpRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import type { Notes } from "@/lib/notes/schema";
-
-function Prose({ text }: { text: string }) {
-  return (
-    <div className="space-y-3 leading-7 text-foreground/85 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:whitespace-pre-wrap [&_ul]:list-disc [&_ul]:pl-5">
-      <ReactMarkdown
-        skipHtml
-        unwrapDisallowed
-        allowedElements={["p", "em", "strong", "code", "pre", "ol", "ul", "li", "br"]}
-      >
-        {text}
-      </ReactMarkdown>
-    </div>
-  );
-}
 
 function Points({ heading, items }: { heading: string; items: string[] }) {
   if (!items.length) return null;
