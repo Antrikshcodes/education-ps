@@ -29,13 +29,6 @@ export function verified(notes: Notes, style: Style, pages: Page[]) {
   );
 }
 
-export function sourcePages(text: string) {
-  return text
-    .split("\f")
-    .map((text, i) => ({ page: i + 1, text }))
-    .filter((p) => p.text.trim());
-}
-
 // Keep page numbers even when a very long page spans multiple requests.
 export function partition(pages: Page[]) {
   const parts: Page[][] = [];

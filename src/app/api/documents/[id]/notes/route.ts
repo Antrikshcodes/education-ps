@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { claudeConfigured, GenerationError } from "@/lib/ai/claude";
 import { authorize, privateHeaders, problem } from "@/lib/documents/server";
-import { generate, partition, sourcePages, verified } from "@/lib/notes/generate";
+import { sourcePages } from "@/lib/documents/pages";
+import { generate, partition, verified } from "@/lib/notes/generate";
 import { styleSchema, notesSchema } from "@/lib/notes/schema";
 
 export const maxDuration = 180;
