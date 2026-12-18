@@ -1,3 +1,4 @@
+import { verifyPlanner } from "./planner-policies.mjs";
 import { verifyFlashcards } from "./flashcard-policies.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -41,6 +42,9 @@ test("private PDF migration restricts objects, text and pipeline writes across t
     "20261219000500_quiz_assessment",
     "20261219000600_flashcard_decks",
     "20261219000700_spaced_repetition",
+    "20261219000800_study_plans",
+    "20261219000900_study_timer",
+    "20261219001000_planner_writes",
   ]) {
     if (name === "20261219000600_flashcard_decks") {
       await db.exec(`
@@ -85,6 +89,9 @@ test("private PDF migration restricts objects, text and pipeline writes across t
     reset role; set role authenticated; set request.jwt.claim.sub = '${a}';`);
   await t.test("flashcard ownership, atomic storage, due queue and all four ratings", () =>
     verifyFlashcards(db, a, b, id),
+  );
+  await t.test("private calendar, atomic conflict detection and timer persistence", () =>
+    verifyPlanner(db, a, b),
   );
   const summary = "select title,score,percentage from quiz_sessions";
   assert.deepEqual(await rows(summary), [{ title: "Practice", score: null, percentage: null }]);
