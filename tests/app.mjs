@@ -1,3 +1,4 @@
+import { quizService } from "./quiz-service.mjs";
 import { documentService } from "./document-service.mjs";
 import { once } from "node:events";
 import { IncomingMessage, ServerResponse } from "node:http";
@@ -27,6 +28,7 @@ export async function startApp({ claude, tutor } = {}) {
   const records = { documents: [], avatar: null, unavailable: false };
   process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_" + randomUUID();
   const documents = documentService(records, user, issued, process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const quizzes = quizService(records, user, issued);
   const notes = [];
   records.notes = notes;
   if (claude) {
@@ -45,6 +47,7 @@ export async function startApp({ claude, tutor } = {}) {
     calls.push(url.pathname);
     if (url.pathname === "/rest/v1/documents" || url.pathname.startsWith("/storage/"))
       return documents.handle(req, url);
+    if (url.pathname === "/rest/v1/quiz_sessions") return quizzes(req, url);
     if (url.pathname.startsWith("/rest/")) {
       assert.ok(issued.has(req.headers.get("authorization")));
       assert.equal(req.headers.get("apikey"), process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
@@ -53,6 +56,7 @@ export async function startApp({ claude, tutor } = {}) {
       return tutor(req, url, user, records);
     const json = (body, status = 200) => Response.json(body, { status });
     switch (url.pathname) {
+      case "/rest/v1/rpc/claim_quiz_generation":
       case "/rest/v1/rpc/claim_notes_generation":
         return json(!records.limited);
       case "/rest/v1/study_notes": {
