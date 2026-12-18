@@ -1,3 +1,4 @@
+import { startApp, formFor } from "./app.mjs";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -8,7 +9,21 @@ import { snapshotSchema } from "../src/lib/analytics/schema.ts";
 const db = new PGlite();
 after(() => db.close());
 const uuid = () => crypto.randomUUID();
-const [a, b, doc, deck, card, plan] = Array.from({ length: 6 }, uuid);
+let mode = "live";
+const app = await startApp({
+  analytics: async (range, user) => {
+    await login(user.id);
+    if (mode === "failure")
+      return Response.json({ error: "sensitive database detail" }, { status: 500 });
+    const snapshot = await load(range);
+    if (mode === "empty")
+      return Response.json({ ...snapshot, days: [], topics: [], decks: [], performance: [] });
+    return Response.json(snapshot);
+  },
+});
+after(() => app.close());
+const a = app.user.id;
+const [b, doc, deck, card, plan] = Array.from({ length: 5 }, uuid);
 await setupSupabase(db, a, b);
 for (const f of readdirSync("supabase/migrations").sort())
   await db.exec(readFileSync("supabase/migrations/" + f, "utf8"));
@@ -109,4 +124,64 @@ test("another student sees no private totals or quiz topics and anonymous access
   await assert.rejects(db.query("select * from analytics_quiz_topics('-infinity')"), {
     code: "42501",
   });
+});
+
+test("private analytics API enforces login and a single supported filter", async () => {
+  const { request, user } = app;
+  const url = "/api/analytics";
+  assert.equal((await request(url)).status, 401);
+  const { cookie } = await request("/login", {
+    form: formFor((await request("/login")).html, { email: user.email, password: uuid() }),
+  });
+  for (const filter of [
+    "range=13",
+    "range=7&range=30",
+    "user_id=" + b,
+    "score=100",
+    "range=7&zone=UTC",
+  ])
+    assert.equal((await request(url + "?" + filter, { cookie })).status, 400);
+  for (const [range, count] of [
+    ["7", 1],
+    ["30", 2],
+    ["90", 3],
+    ["all", 4],
+  ]) {
+    const response = await request(url + "?range=" + range, { cookie });
+    assert.equal(response.status, 200);
+    assert.match(response.headers["cache-control"], /private.*no-store/);
+    const value = JSON.parse(response.html);
+    assert.equal(value.activity.range.sessions, count);
+    assert.equal(value.quizzes.average, 80);
+    assert.equal(value.cards.reviewed, 1);
+    assert.equal(value.topics.mastered, 0);
+    assert.doesNotMatch(response.html, /Secret answer|hidden key|mastery_score|assessment|answers/);
+  }
+  const html = (await request("/analytics?range=30", { cookie })).html;
+  for (const label of [
+    "Learning analytics",
+    "Quiz performance",
+    "Topic mastery",
+    "Study goals",
+    "Study insights",
+    "Optics deck",
+    "Physics",
+    "Daily values",
+    "80%",
+    "40m",
+    "Asia/Kolkata",
+  ])
+    assert.ok(html.includes(label), label);
+  assert.doesNotMatch(html, /Secret answer|hidden key|12h 30m/);
+  assert.ok(!html.includes(process.env.SUPABASE_SERVICE_ROLE_KEY));
+  const home = await request("/dashboard", { cookie });
+  assert.ok(home.html.includes("20m"));
+  assert.ok(home.html.includes("View analytics"));
+  mode = "empty";
+  assert.match((await request("/analytics", { cookie })).html, /No activity in this period/);
+  mode = "failure";
+  const failure = await request(url, { cookie });
+  assert.equal(failure.status, 502);
+  assert.doesNotMatch(failure.html, /sensitive database detail/);
+  mode = "live";
 });
