@@ -1,3 +1,5 @@
+import { QuizHistory } from "@/components/quiz/history";
+import { summaryFields } from "@/lib/quiz/store";
 import Link from "next/link";
 import { BookOpen, CalendarDays, ChartColumn, Files, type LucideIcon } from "lucide-react";
 import { requireViewer } from "@/lib/viewer";
@@ -80,7 +82,14 @@ export async function PersonalOverview() {
       ?.from("documents")
       .select("id,title,progress,status", { count: "exact" })
       .eq("user_id", viewer.id);
-  const [recent, current] = await Promise.all([
+  const [quizzes, recent, current] = await Promise.all([
+    client
+      ?.from("quiz_sessions")
+      .select(summaryFields)
+      .eq("user_id", viewer.id)
+      .not("settings", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(3),
     documents()?.order("created_at", { ascending: false }).limit(3),
     documents()
       ?.gt("progress", 0)
@@ -121,6 +130,10 @@ export async function PersonalOverview() {
           title="No activity to chart yet"
           detail="Weekly activity will appear once session tracking is available."
         />
+      </section>
+      <section className="col-span-full flex min-w-0 flex-col gap-3">
+        <SectionHeading title="Recent quizzes" href="/quizzes" label="All quizzes" />
+        <QuizHistory compact items={quizzes?.data ?? null} />
       </section>
     </>
   );
