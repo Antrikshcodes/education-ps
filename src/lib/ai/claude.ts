@@ -56,7 +56,7 @@ export function claudeError(error: unknown, signal: AbortSignal) {
   return new GenerationError("Couldn’t reach Claude. Please try again later.", 502);
 }
 
-export function createClaude(signal: AbortSignal, task: "notes" | "quiz" = "notes") {
+export function createClaude(signal: AbortSignal, task: "notes" | "quiz" | "flashcards" = "notes") {
   const { client, model } = claudeClient();
   // Share a single repair attempt across all stages of this generation.
   let canRetry = true;
@@ -96,16 +96,20 @@ export function createClaude(signal: AbortSignal, task: "notes" | "quiz" = "note
       }
       if (!canRetry || signal.aborted)
         throw new GenerationError(
-          task === "quiz"
-            ? "Couldn’t verify enough distinct questions. Try fewer questions or a broader focus."
-            : "Couldn’t verify the generated notes against this PDF. Try a clearer source or a different style.",
+          task === "flashcards"
+            ? "Couldn’t verify enough distinct flashcards. Choose fewer cards or a broader focus."
+            : task === "quiz"
+              ? "Couldn’t verify enough distinct questions. Try fewer questions or a broader focus."
+              : "Couldn’t verify the generated notes against this PDF. Try a clearer source or a different style.",
           422,
         );
       canRetry = false;
       repair =
-        task === "quiz"
-          ? "\nRetry from scratch. Match the requested count, types and difficulty, use distinct questions and options, and copy exact short supporting quotes."
-          : "\nRetry with a shorter complete response. Match the schema, use unique topics and copy every quote exactly from the cited page.";
+        task === "flashcards"
+          ? "\nRetry with the requested card count and variety. Avoid repeated prompts, keep answers short and copy every quote exactly."
+          : task === "quiz"
+            ? "\nRetry from scratch. Match the requested count, types and difficulty, use distinct questions and options, and copy exact short supporting quotes."
+            : "\nRetry with a shorter complete response. Match the schema, use unique topics and copy every quote exactly from the cited page.";
     }
   };
 }
