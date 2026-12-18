@@ -21,12 +21,14 @@ export const dateLabel = (date: string) =>
   }).format(new Date(date + "T12:00Z"));
 export function Modal({
   title,
+  progress,
   children,
   close,
   busy,
   error,
 }: {
   title: string;
+  progress: string;
   children: React.ReactNode;
   close: () => void;
   busy: boolean;
@@ -64,7 +66,7 @@ export function Modal({
                 (error ? "text-destructive" : "text-primary")
               }
             >
-              {error || "Saving…"}
+              {error || progress || "Saving…"}
             </p>
           )}
         </Dialog.Content>

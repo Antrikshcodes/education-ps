@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { CalendarDays, Plus, RefreshCw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -20,7 +20,25 @@ type Panel =
   | { kind: "edit" | "detail"; id: string }
   | { kind: "review"; preview: Preview };
 export function Workspace({ initial, requested }: { initial: Snapshot; requested?: string }) {
-  const { data, busy, error, clear, save, run } = usePlanner(initial);
+  const { data: saved, busy, error, clear, save, run } = usePlanner(initial);
+  // Keep "today" and overdue filters current while a page stays open.
+  // The server still rechecks the clock for every write.
+  const [tick, setTick] = useState({ base: initial.now, now: initial.now });
+  useEffect(() => {
+    const start = performance.now();
+    const update = () =>
+      setTick({
+        base: saved.now,
+        now: new Date(Date.parse(saved.now) + performance.now() - start).toISOString(),
+      });
+    const timer = setInterval(update, 30000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [saved.now]);
+  const data = tick.base === saved.now ? { ...saved, now: tick.now } : saved;
   const [panel, show] = useState<Panel | null>(
     requested && initial.tasks.some((t) => t.id === requested)
       ? { kind: "detail", id: requested }
@@ -96,7 +114,14 @@ export function Workspace({ initial, requested }: { initial: Snapshot; requested
         }
       />
       {!panel && (
-        <div aria-live="polite" className="mb-4 text-sm text-accent-foreground">
+        <div
+          aria-live="polite"
+          className={
+            busy || error
+              ? "fixed bottom-5 left-1/2 z-30 w-max max-w-[90vw] -translate-x-1/2 rounded-xl border bg-card px-5 py-3 text-sm text-accent-foreground shadow-lg"
+              : "mb-4 text-sm text-accent-foreground"
+          }
+        >
           {error ? (
             <p className="text-destructive" role="alert">
               {error}{" "}
@@ -125,7 +150,7 @@ export function Workspace({ initial, requested }: { initial: Snapshot; requested
         </Card>
       ) : (
         <div className="space-y-6">
-          <Timer key={data.now} data={data} busy={busy} submit={submit} />
+          <Timer key={saved.now} data={saved} busy={busy} submit={submit} />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
               {data.plans.length} {data.plans.length === 1 ? "plan" : "plans"} · {late} overdue ·{" "}
@@ -136,89 +161,93 @@ export function Workspace({ initial, requested }: { initial: Snapshot; requested
               Reschedule my plan
             </Button>
           </div>
-          <Schedule
-            key={target}
-            initialDate={target.split("#")[0] || day}
-            data={data}
-            open={details}
-            add={(date) => open({ kind: "task", date })}
-          />
-          <div className="grid gap-5 lg:grid-cols-2">
-            <section className="min-w-0 space-y-3">
-              <h2 className="text-xl">Today · {dateLabel(day)}</h2>
-              <Daily data={data} open={details} />
-            </section>
-            <section className="min-w-0 space-y-3">
-              <h2 className="text-xl">Study plans</h2>
-              {data.plans.map((plan) => {
-                const tasks = data.tasks.filter(
-                  (t) => t.plan_id === plan.id && t.status !== "skipped",
-                );
-                const complete = tasks.filter((t) => t.status === "completed").length;
-                const a = plan.availability;
-                return (
-                  <Card key={plan.id} className="gap-3 p-5 [overflow-wrap:anywhere]">
-                    <div>
-                      <p className="text-xs font-medium text-accent-foreground">
-                        {plan.subject} · {nice(plan.focus)}
+          <fieldset className="min-w-0 space-y-6" disabled={busy}>
+            <Schedule
+              key={target}
+              initialDate={target.split("#")[0] || day}
+              data={data}
+              open={details}
+              add={(date) => open({ kind: "task", date })}
+            />
+            <div className="grid gap-5 lg:grid-cols-2">
+              <section className="min-w-0 space-y-3">
+                <h2 className="text-xl">Today · {dateLabel(day)}</h2>
+                <Daily data={data} open={details} />
+              </section>
+              <section className="min-w-0 space-y-3">
+                <h2 className="text-xl">Study plans</h2>
+                {data.plans.map((plan) => {
+                  const tasks = data.tasks.filter(
+                    (t) => t.plan_id === plan.id && t.status !== "skipped",
+                  );
+                  const complete = tasks.filter((t) => t.status === "completed").length;
+                  const a = plan.availability;
+                  return (
+                    <Card key={plan.id} className="gap-3 p-5 [overflow-wrap:anywhere]">
+                      <div>
+                        <p className="text-xs font-medium text-accent-foreground">
+                          {plan.subject} · {nice(plan.focus)}
+                        </p>
+                        <h3 className="mt-1 text-lg">{plan.title}</h3>
+                        <p className="text-sm">{plan.goal}</p>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {complete} of {tasks.length} tasks complete · Target{" "}
+                        {dateLabel(plan.end_date)}
+                        {plan.exam_date && " · Exam " + dateLabel(plan.exam_date)}
                       </p>
-                      <h3 className="mt-1 text-lg">{plan.title}</h3>
-                      <p className="text-sm">{plan.goal}</p>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {complete} of {tasks.length} tasks complete · Target{" "}
-                      {dateLabel(plan.end_date)}
-                      {plan.exam_date && " · Exam " + dateLabel(plan.exam_date)}
-                    </p>
-                    <div className="h-1.5 rounded-full bg-accent">
-                      <div
-                        className="h-full rounded-full bg-primary"
-                        style={{
-                          width: (tasks.length ? (100 * complete) / tasks.length : 0) + "%",
-                        }}
-                      />
-                    </div>
-                    <details className="space-y-2 text-sm text-muted-foreground">
-                      <summary className="cursor-pointer text-foreground">
-                        Topics and availability
-                      </summary>
-                      <p>{plan.description}</p>
-                      <p>{plan.topics.map((t) => t.name + " (" + t.difficulty + ")").join(", ")}</p>
-                      <p>
-                        {a.days
-                          .map((i) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][i])
-                          .join(", ")}{" "}
-                        · {a.start}–{a.end} · Up to {a.limit} sessions and {a.daily} minutes daily ·{" "}
-                        {a.length} min sessions · {a.gap} min breaks
-                      </p>
-                    </details>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => preview("generate", plan.id)}
-                      >
-                        <Sparkles />
-                        Generate schedule
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => open({ kind: "task", planId: plan.id })}
-                      >
-                        Add task
-                      </Button>
-                    </div>
-                  </Card>
-                );
-              })}
-              <p className="text-xs leading-5 text-muted-foreground">
-                Generating a draft sends your goals and relevant study signals, including short note
-                excerpts, to Claude. Review it before saving.
-              </p>
-            </section>
-          </div>
+                      <div className="h-1.5 rounded-full bg-accent">
+                        <div
+                          className="h-full rounded-full bg-primary"
+                          style={{
+                            width: (tasks.length ? (100 * complete) / tasks.length : 0) + "%",
+                          }}
+                        />
+                      </div>
+                      <details className="space-y-2 text-sm text-muted-foreground">
+                        <summary className="cursor-pointer text-foreground">
+                          Topics and availability
+                        </summary>
+                        <p>{plan.description}</p>
+                        <p>
+                          {plan.topics.map((t) => t.name + " (" + t.difficulty + ")").join(", ")}
+                        </p>
+                        <p>
+                          {a.days
+                            .map((i) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][i])
+                            .join(", ")}{" "}
+                          · {a.start}–{a.end} · Up to {a.limit} sessions and {a.daily} minutes daily
+                          · {a.length} min sessions · {a.gap} min breaks
+                        </p>
+                      </details>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => preview("generate", plan.id)}
+                        >
+                          <Sparkles />
+                          Generate schedule
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => open({ kind: "task", planId: plan.id })}
+                        >
+                          Add task
+                        </Button>
+                      </div>
+                    </Card>
+                  );
+                })}
+                <p className="text-xs leading-5 text-muted-foreground">
+                  Generating a draft sends your goals and relevant study signals, including short
+                  note excerpts, to Claude. Review it before saving.
+                </p>
+              </section>
+            </div>
+          </fieldset>
         </div>
       )}
       {panel && (
@@ -226,6 +255,7 @@ export function Workspace({ initial, requested }: { initial: Snapshot; requested
           key={panel.kind}
           busy={busy}
           error={error}
+          progress={loading}
           close={() => open(null)}
           title={
             panel.kind === "plan"
