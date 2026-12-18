@@ -7,7 +7,7 @@ export default function LibraryPage() {
   return (
     <>
       <PageHeader
-        title="Library"
+        title="My Library"
         description="Browse sample study materials. PDF uploads are coming later."
       />
       <MaterialBrowser />
