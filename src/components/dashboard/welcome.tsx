@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Upload } from "lucide-react";
+import { ArrowRight, Upload } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ export function Welcome({ preview }: { preview: boolean }) {
         <p className="mt-2 text-sm leading-6 text-[#544e69] sm:max-w-[53%] xl:text-[15px]">
           {preview
             ? "These readings, tasks and statistics are examples."
-            : "Explore the library or take a tour of a sample study week."}
+            : "Add a PDF to your private library or explore a sample study week."}
         </p>
         <div className="mt-5 flex flex-wrap gap-2.5 max-[460px]:flex-col">
           {preview ? (
@@ -47,7 +47,7 @@ export function Welcome({ preview }: { preview: boolean }) {
             <>
               <Button asChild>
                 <Link href="/library">
-                  <BookOpen /> My Library
+                  <Upload /> Upload PDF
                 </Link>
               </Button>
               <Button asChild variant="outline">

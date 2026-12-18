@@ -15,15 +15,15 @@ const steps = [
 const questions = [
   [
     "What can I try today?",
-    "Open the dashboard to explore a sample week, browse example materials, and see a study plan. Uploads, AI tools, and practice activities are still in development.",
+    "Upload a text-based PDF, read its extracted pages and explore a sample study plan. AI tools are still in development.",
   ],
   [
     "Do I need an account?",
-    "Yes. Sign in to see your workspace and save your profile. Study materials and activity are still examples.",
+    "Yes. Sign in to access your private library and profile. The sample dashboard uses example activity.",
   ],
   [
-    "What materials will Learnova support?",
-    "PDFs are first on the roadmap, including lecture slides, course readings, and revision sheets.",
+    "What materials can I upload?",
+    "Upload one PDF at a time, up to 20 MB. Choose documents with selectable text. Image-only scans and locked files cannot be converted to text.",
   ],
 ];
 

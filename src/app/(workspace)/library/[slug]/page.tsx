@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { DocumentDetails } from "@/components/library/details";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,8 +9,10 @@ import { materials } from "@/lib/demo";
 
 export const metadata = { title: "Study material" };
 
-export default async function MaterialPage({ params }: PageProps<"/library/[slug]">) {
+export default async function MaterialPage({ params, searchParams }: PageProps<"/library/[slug]">) {
   const { slug } = await params;
+  if (z.uuid().safeParse(slug).success)
+    return <DocumentDetails id={slug} page={Number((await searchParams).page)} />;
   const item = materials.find((material) => material.slug === slug);
   if (!item) notFound();
   return (

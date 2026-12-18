@@ -1,3 +1,4 @@
+import { documentService } from "./document-service.mjs";
 import { once } from "node:events";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Duplex } from "node:stream";
@@ -24,12 +25,16 @@ export async function startApp() {
   });
   const calls = [];
   const records = { documents: [], avatar: null, unavailable: false };
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_" + randomUUID();
+  const documents = documentService(records, user, issued, process.env.SUPABASE_SERVICE_ROLE_KEY);
   const original = globalThis.fetch;
   globalThis.fetch = async (input, options) => {
     const req = new Request(input, options);
     const url = new URL(req.url);
     assert.equal(url.origin, "https://fixture.invalid");
     calls.push(url.pathname);
+    if (url.pathname === "/rest/v1/documents" || url.pathname.startsWith("/storage/"))
+      return documents.handle(req, url);
     if (url.pathname.startsWith("/rest/")) {
       assert.ok(issued.has(req.headers.get("authorization")));
       assert.equal(req.headers.get("apikey"), process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
@@ -73,10 +78,6 @@ export async function startApp() {
       case "/rest/v1/profiles":
         assert.equal(url.searchParams.get("id"), "eq." + user.id);
         return json([{ full_name: "Test Reader", avatar_url: records.avatar }]);
-      case "/rest/v1/documents":
-        assert.equal(url.searchParams.get("user_id"), "eq." + user.id);
-        if (records.unavailable) return json({ message: "database diagnostic" }, 403);
-        return json(records.documents);
       case "/auth/v1/logout":
         return new Response(null, { status: 204 });
       default:
@@ -87,7 +88,7 @@ export async function startApp() {
   const app = next({ dev: false, hostname: "localhost", port: 3000, dir: process.cwd() });
   await app.prepare();
 
-  async function request(url, { cookie = "", form } = {}) {
+  async function request(url, { cookie = "", form, body, method, extra = {} } = {}) {
     const chunks = [];
     const socket = new Duplex({
       highWaterMark: 4194304,
@@ -106,11 +107,16 @@ export async function startApp() {
       headers.origin = "http://localhost:3000";
       req.push(bytes);
     }
+    if (body) {
+      headers["content-length"] = String(body.length);
+      req.push(body);
+    }
+    Object.assign(headers, extra);
     Object.assign(req, {
       url,
       headers,
       rawHeaders: Object.entries(headers).flat(),
-      method: form ? "POST" : "GET",
+      method: method ?? (form ? "POST" : "GET"),
       httpVersion: "1.1",
       httpVersionMajor: 1,
       httpVersionMinor: 1,
@@ -144,6 +150,7 @@ export async function startApp() {
     request,
     calls,
     records,
+    documents,
     user,
     async close() {
       await app.close();

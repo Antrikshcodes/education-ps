@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BookOpen, CalendarDays, ChartColumn, Files, type LucideIcon } from "lucide-react";
 import { requireViewer } from "@/lib/viewer";
 import { serverClient } from "@/lib/supabase/server";
@@ -38,7 +39,7 @@ function DocumentPanel({ items, resume }: { items: DocumentSummary[] | null; res
       <EmptyPanel
         icon={BookOpen}
         title="Ready for your first reading?"
-        detail="Readings you start will appear here. Explore a sample in the library while uploads are in development."
+        detail="Readings you start will appear here. Upload a PDF or open a sample in your library."
       />
     ) : (
       <EmptyPanel
@@ -54,7 +55,13 @@ function DocumentPanel({ items, resume }: { items: DocumentSummary[] | null; res
         {items.map((item) => (
           <li key={item.id} className="flex items-center gap-3 py-3">
             <Files aria-hidden="true" className="size-5 shrink-0 text-primary" />
-            <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.title}</span>
+            <Link
+              href={`/library/${item.id}`}
+              prefetch={false}
+              className="min-w-0 flex-1 truncate text-sm font-medium hover:text-primary"
+            >
+              {item.title}
+            </Link>
             <span className="text-xs text-muted-foreground">
               {resume ? item.progress + "% complete" : item.status}
             </span>
@@ -69,7 +76,10 @@ export async function PersonalOverview() {
   const viewer = await requireViewer();
   const client = await serverClient("read");
   const documents = () =>
-    client?.from("documents").select("id,title,progress,status").eq("user_id", viewer.id);
+    client
+      ?.from("documents")
+      .select("id,title,progress,status", { count: "exact" })
+      .eq("user_id", viewer.id);
   const [recent, current] = await Promise.all([
     documents()?.order("created_at", { ascending: false }).limit(3),
     documents()
@@ -93,7 +103,15 @@ export async function PersonalOverview() {
         />
       </section>
       <section className="flex min-w-0 flex-col gap-3">
-        <SectionHeading title="Recent Materials" href="/library" label="Library" />
+        <SectionHeading
+          title="Recent Materials"
+          href="/library"
+          label={
+            recent?.count != null
+              ? recent.count + (recent.count === 1 ? " document" : " documents")
+              : "Library"
+          }
+        />
         <DocumentPanel items={recent?.data ?? null} resume={false} />
       </section>
       <section className="flex min-w-0 flex-col gap-3">

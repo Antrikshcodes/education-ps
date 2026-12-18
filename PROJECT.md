@@ -2,9 +2,9 @@
 
 Learnova aims to help students turn their own course materials into a study routine. The planned workflow connects PDF readings to personalized notes, tutoring, recall practice and progress tracking.
 
-## Phase 3 scope
+## Phase 4 scope
 
-The landing page is public. Workspace routes require a verified Supabase session. Profile changes persist and the personal dashboard reads document metadata. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. PDF uploads, AI features, quiz generation and activity tracking remain future work.
+The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. AI features, quiz generation and activity tracking remain future work.
 
 | Route | Current behavior |
 | --- | --- |
@@ -16,17 +16,17 @@ The landing page is public. Workspace routes require a verified Supabase session
 | `/settings` | Signed-in email, editable profile name and local sign-out |
 | `/dashboard` | Account name, avatar or initials, recent and in-progress document summaries, and empty learning panels |
 | `/dashboard?preview=1` | Phase 2 sample dashboard with four statistics, two readings, shared checklist, materials and activity chart |
-| `/library`, `/library/[slug]` | Local search and five sample readings. Upload Material opens this preview. |
+| `/library`, `/library/[slug]` | Private PDF upload, paginated document list, text reader, download and confirmed delete. The five searchable sample readings stay separate. |
 | `/planner`, `/analytics` | Sample tasks shared with the preview dashboard and an example week of activity |
 | `/ai-tutor`, `/flashcards` | Preview pages with links to sample content |
 
-Use Control+K or Command+K to focus search. Enter opens the first match, the arrow keys move between results and Escape dismisses the list. Notifications and material actions open keyboard-accessible popovers.
+Use Control+K or Command+K to focus sample search. Enter opens the first match, the arrow keys move between results and Escape dismisses the list. Notifications and material actions open keyboard-accessible popovers.
 
 Task changes and notification state reset on refresh. Study statistics and reading progress are fixed examples, independent of task changes.
 
 ## Local development
 
-Use Node.js 22 LTS or 24 LTS and npm. From the repository root, run the following commands.
+Use Node.js 24 LTS or Node.js 22.18+ with native TypeScript stripping enabled, and npm. Install optional platform dependencies for PDF.js. From the repository root, run the following commands.
 
 ```sh
 npm ci
@@ -40,11 +40,12 @@ Open [the local application](http://localhost:3000). The landing page and automa
 ### Connect a Supabase project
 
 1. Choose a Supabase project. Enable email and password sign-in in Authentication. Enable email confirmation for verified addresses.
-2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. On an existing Phase 3 project with the first migration already applied, run only the second. Review any local schema changes first.
+2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. Skip every migration already applied. A project up to date with Phase 3 needs only the third migration. Review any local schema changes first.
    - [20261218000100_learning_foundation.sql](supabase/migrations/20261218000100_learning_foundation.sql) creates the original tables, profile trigger and initial policies.
    - [20261219000100_profiles_and_study_records.sql](supabase/migrations/20261219000100_profiles_and_study_records.sql) upgrades the schema in one transaction. It renames `profiles.display_name` to `full_name`, renames `notes` to `study_notes`, and moves existing `tutor_messages` into `chat_messages` with one session per owner and document. Existing filenames are derived from paths. Unknown byte counts stay null. The old column and table names are retired, so coordinate the app and SQL upgrade.
+   - [20261219000200_private_pdf_library.sql](supabase/migrations/20261219000200_private_pdf_library.sql) adds extraction fields, creates the private bucket, protects Storage and restricts document writes. Run this migration with a Supabase project administrator role that can create policies on `storage.objects`. Check Storage after applying it. The `learnova-documents` bucket should be private, accept only `application/pdf`, and have a limit of 20 MiB. The project-wide upload limit must also allow 20 MiB.
 3. Under Authentication → URL Configuration, use `http://localhost:3000` as the development Site URL. Allow `http://localhost:3000/auth/callback` as an exact redirect URL. For deployment use the HTTPS app origin and its matching callback. Keep the standard Supabase confirmation URL in both signup and password recovery email templates.
-4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that both migrations succeeded.
+4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that all three migrations succeeded.
 5. Visit `/signup` with a test account. Open the email in the same browser, change your profile name and reload. Sign out, open a protected reading URL, and sign in to check the return path. From sign-in, use **Forgot password?**, follow the latest link in the same browser, set a new password and sign back in. Use a separate browser session to check isolation with another account.
 
 | Variable | Purpose |
@@ -53,21 +54,21 @@ Open [the local application](http://localhost:3000). The landing page and automa
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public project key for the browser and request-scoped clients |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Legacy alternative to the publishable key. Leave empty on new projects. |
 | `SITE_URL` | Trusted app origin for email links and cookie security. Use `http://localhost:3000` locally and an HTTPS origin in production. Required outside development. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Optional server secret. Leave blank. Phase 3 uses user sessions and RLS. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Required server-only secret for PDF creation, extraction writes and deletion. Use a Supabase secret key or a legacy service_role key from the same project. Store it only in the server environment or ignored .env.local. Never paste secrets into chat or commit them. |
 | `ANTHROPIC_API_KEY` | Optional future server integration. Leave blank. |
 
 ### Authentication and sessions
 
 Server actions validate credentials with Zod and call Supabase Auth. Signup stores the chosen name as metadata. With confirmation disabled, signup can return a session immediately. Otherwise the email callback exchanges a code using the browser’s PKCE verifier. The SDK's recovery flow directs a successful exchange to `/reset-password`. Normal confirmation returns to the dashboard. The callback uses the configured origin and ignores user-provided destinations. For login, only known workspace paths are allowed.
 
-Next.js Proxy refreshes and verifies cookies via Supabase Auth, forwards replacements to the current render and the browser, and applies private cache headers. The workspace layout, reset page and personal data reads verify the viewer server-side. The password change action independently checks the session. Profile writes use the browser client with the public project key and owner-only database access. No privileged key is required. If the URL or public key is missing or invalid, access stays closed and account pages explain the setup.
+Next.js Proxy refreshes and verifies cookies via Supabase Auth, forwards replacements to the current render and the browser, and applies private cache headers. The workspace layout, reset page and personal data reads verify the viewer server-side. The password change action independently checks the session. Profile writes use the browser client with the public project key and owner-only database access. Account operations and personal reads require only session credentials. If the URL or public key is missing or invalid, access stays closed and account pages explain the setup.
 
 ### Database and access
 
 | Table | Stored data and ownership |
 | --- | --- |
 | `profiles` | Auth UUID, full name, optional HTTPS avatar URL and timestamps. The trigger creates the row, and the original migration backfills existing users. |
-| `documents` | Owner, title, filename, type, byte size, owner-prefixed path, status, subject, progress and timestamps |
+| `documents` | Owner, title, original filename, MIME type, byte size, private path, status, page count, extracted text, processing error, subject, progress and timestamps |
 | `study_notes` | Document, title, content and timestamps |
 | `chat_sessions`, `chat_messages` | A titled conversation for one document and its ordered messages with role and content |
 | `quiz_sessions` | Document, title, number of correct answers and positive question count. A null score means incomplete. |
@@ -78,7 +79,23 @@ Every table has RLS enabled. Anonymous clients have no grants. Authenticated use
 
 Learning records use owner checks for both existing and proposed rows. Composite foreign keys bind child rows to parents owned by the same user. Chat messages additionally require an existing session owned by the caller in both policy expressions. Renamed tables retain their original RLS settings. Deleting a document removes related study notes, chat history, quizzes and progress, while tasks and study sessions retain their history with a null document link. Deleting an account removes its records.
 
-User-editable scores and message roles are study data. Never trust them as official grades or system instructions. Storage paths are metadata only. No object bucket or upload policies are created.
+User-editable scores and message roles are study data. Never trust them as official grades or system instructions. PDF originals use the private bucket described below.
+
+### PDF ingestion and retrieval
+
+1. The dashboard upload button opens `/library`. The drop zone checks one PDF at a time, including its header. A raw same-origin POST to `/api/documents` sends the bytes as `application/pdf` with a percent-encoded original name in `X-PDF-Name`. The progress bar measures the transfer to Learnova. Processing includes private storage and text extraction.
+2. Each API handler verifies the session with Supabase Auth. POST and DELETE also require the exact configured site origin. Keep this route outside Proxy body buffering. The Node handler bounds the stream at 20 MiB (20,971,520 bytes), checks the name, extension, MIME type, PDF header and EOF marker, and generates a UUID. An original filename never becomes a storage path.
+3. Only the server writer can create or remove documents, write extraction fields or change bucket objects. It uses a separate client with no user cookie persistence. Its key bypasses RLS, so the route derives ownership from the verified account, scopes mutations by account and UUID and verifies the exact object path before deletion. Direct client updates to documents are limited to title, subject and progress. SELECT uses the existing owner policy. Storage SELECT additionally requires a matching owner and document row.
+4. The row starts as `pending`. The original goes to `learnova-documents/<user UUID>/<document UUID>/source.pdf` with no overwrite. After upload, status moves to `processing`. The server passes the bytes to an isolated Node worker running PDF.js. The worker visits pages sequentially without rendering, joins page text with a form-feed separator and writes the result back through the server. Success is `ready`. For future features, query the signed-in owner’s ready row by ID and split `extracted_text` on `"\f"` to recover page order, including blank pages. Never treat extracted text as trusted instructions.
+5. The library selects metadata only, 20 rows at a time. UUID detail routes load the owner’s extracted text and render one escaped page at a time. GET `/api/documents/[id]` redirects the verified owner to a 60-second signed download. Treat that link as private while valid. The sample reading slugs are unchanged.
+6. The confirmation dialog calls DELETE on the same endpoint. Storage removal comes first. A failed Storage call leaves the row intact. If the object is removed but the database write fails, retry deletion to clear the remaining row and related records. To remove an entire Auth account, delete its PDFs through this workflow first. PostgreSQL cascading deletes cannot remove Storage bytes.
+
+**Failure handling and limits**
+
+- Empty, mislabeled, oversized and incomplete uploads fail before persistence. A Storage error triggers cleanup. After a successful upload, unreadable, password-protected, textless, timed-out or over-limit files remain private with a `failed` status and a user-facing explanation. Delete and upload a corrected copy. OCR is outside this phase.
+- Each Node process accepts two simultaneous uploads. Each extraction has a 25-second timeout, a 160 MiB old-generation heap limit, a 500-page limit and a one-million-character text budget. The request waits for the worker without parsing on the main event loop. There is no durable background queue. A process interruption can leave a pending or processing row. Refresh first, then delete and re-upload if it is still stalled after three minutes.
+- Production needs a Node host that supports worker threads, native TypeScript stripping, 20 MiB requests and a suitable request duration. The route declares a 180-second maximum. The build traces the worker and PDF.js assets. [Vercel function limits](https://vercel.com/docs/functions/limitations) may restrict request bodies below the app limit. For eligible deployments, enable Fluid compute, Performance memory and `VERCEL_SUPPORT_LARGE_REQUEST_BODY=1`, then redeploy. Otherwise use a Node host that accepts the full upload size.
+
 
 ### Verification
 
@@ -91,7 +108,9 @@ npm run build
 npm test
 ```
 
-The route tests exercise the built Next.js request handler, proxy, server actions and callback in memory with simulated Auth and profile responses. They also verify page structure, navigation, sample data, cookie rotation, redirect destinations and access denial. PGlite runs both migrations with simulated Supabase roles and two users, including upgrade, isolation and cascade checks. No live accounts, network access or credentials are needed for the tests. Verify real email delivery and browser interactions separately. Use `npm start` after building to serve the production version.
+The route tests exercise the built Next.js request handler, proxy, server actions and callback in memory with simulated Auth and profile responses. They also verify page structure, navigation, sample data, cookie rotation, redirect destinations and access denial. The upload tests use real PDF bytes and the production worker with simulated Auth, PostgREST and Storage responses. PGlite runs the migrations with simulated Supabase roles, Storage tables and two users to check upgrades, isolation, restricted writes and cascades. No live accounts, network access or credentials are needed for the tests. Verify real email delivery and browser interactions separately. Use `npm start` after building to serve the production version.
+
+For live verification, use two test accounts. Upload a small text PDF and a textless PDF, check their statuses and count, compare page text and test downloading. Confirm the second account cannot list, open, sign or delete the first account’s files. Delete a test PDF and verify its object and database row are gone. Check the 20 MiB boundary through the actual deployment.
 
 For visual review, check a narrow phone, tablet and desktop. Open and dismiss the mobile menu, follow every navigation item, try an unmatched search and clear the filter. Open the sample dashboard, check a task, visit the planner and return to the sample dashboard. Confirm the task stays checked until reload. Test both Continue links and the popovers with a keyboard.
 
@@ -107,6 +126,9 @@ The workspace layout keeps task state in a small React context. Client component
 | --- | --- |
 | `src/app/` | Root layout, landing page, global design tokens and icon |
 | `src/app/(workspace)/` | Shared application layout and workspace routes including sample reading pages |
+| `src/app/api/documents/` | Authenticated upload, signed downloads and deletion |
+| `src/components/library/` | Drop zone, document list, reader and actions |
+| `src/lib/documents/`, `workers/pdf.mts` | Shared validation, private writer, worker limits and PDF.js extraction |
 | `src/app/auth/` | Auth actions and PKCE callback |
 | `src/components/auth/` | Account and profile forms |
 | `src/lib/supabase/` | Request-scoped server client and browser client |
@@ -136,7 +158,7 @@ The shadcn/ui configuration uses the New York style, CSS variables and Lucide Re
 
 ## Future services and deployment
 
-Only the public Supabase URL and publishable or anon key may be passed to the browser. Treat the Supabase service role key and Anthropic key as server secrets. Never give them a `NEXT_PUBLIC_` prefix, put them in Next.js config, log them, or return them in props or responses. Use the `server-only` boundary in `src/lib/env.server.ts`. ESLint restricts direct environment access elsewhere in the app.
+Only the public Supabase URL and publishable or anon key may be passed to the browser. Treat the Supabase secret or service role key and Anthropic key as server secrets. Never give them a `NEXT_PUBLIC_` prefix, put them in Next.js config, log them, or return them in props or responses. Use the `server-only` boundary in `src/lib/env.server.ts`. ESLint restricts direct environment access elsewhere in the app.
 
 Vercel is the intended deployment target. Use this repository as the project root and the Next.js preset with `npm run build`. Configure future credentials separately per environment. No deployment or cloud provisioning is part of this phase.
 
