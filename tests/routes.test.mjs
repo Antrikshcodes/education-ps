@@ -75,3 +75,11 @@ test("dashboard actions lead to readings and the library", () => {
   for (const name of ["Study Time", "Topics Mastered", "Current Streak", "Average Quiz Score"])
     assert.ok(html.includes(name));
 });
+
+test("planner and dashboard start with the same four sample tasks", () => {
+  const tasks = (page) => markup(page).match(/<ol\b[^>]*>.*?<\/ol>/s)?.[0];
+  const plan = tasks("/planner");
+  assert.equal(plan, tasks("/dashboard"));
+  assert.equal(plan.match(/type="checkbox"/g)?.length, 4);
+  assert.equal(plan.match(/checked=""/g)?.length, 1);
+});
