@@ -21,9 +21,8 @@ export function suggest(data: Snapshot, id?: string) {
     const plan = findPlan(data, task.plan_id);
     const draft = asDraft(task, plan);
     const calendar = new Calendar({ ...data, tasks: pending }, new Set([task.id]));
-    const replacement = calendar.next(plan, draft);
-    if (!replacement || (replacement.date === draft.date && replacement.time === draft.time))
-      continue;
+    const replacement = calendar.next(plan, draft, undefined, draft);
+    if (!replacement) continue;
     const scheduled_at = new Calendar({ ...data, tasks: pending }, new Set([task.id])).book(
       plan,
       replacement,

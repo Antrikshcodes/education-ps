@@ -145,3 +145,9 @@ test("plan creation uses the earlier exam when the target date is later", () => 
   const create = { action: "plan", revision: 0, plan: input };
   assert.deepEqual(validate({ ...data, plans: [] }, create), create);
 });
+test("a future task in the first open slot can still move to a later time", () => {
+  const state = { ...data, tasks: [task] };
+  assert.deepEqual(suggest(state, task.id).tasks, [
+    { id: task.id, date: "2027-03-01", time: "08:40" },
+  ]);
+});

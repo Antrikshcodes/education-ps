@@ -83,7 +83,7 @@ export class Calendar {
     this.reserve(date, slot);
     return new Date(from).toISOString();
   }
-  next(plan: Plan, work: Work, earliest?: string) {
+  next(plan: Plan, work: Work, earliest?: string, exclude?: Pick<Draft, "date" | "time">) {
     const a = plan.availability;
     const today = local(this.now, plan.timezone);
     const first = [today.date, plan.start_date, earliest ?? ""].sort().at(-1)!;
@@ -100,7 +100,10 @@ export class Calendar {
         start,
         ...occupied.map((e) => Math.max(start, e.end + Math.max(a.gap, e.plan.availability.gap))),
       ]);
-      for (const time of candidates) {
+      if (day === exclude?.date && candidates.delete(minutes(exclude.time))) {
+        candidates.add(minutes(exclude.time) + work.duration_minutes + a.gap);
+      }
+      for (const time of [...candidates].sort((a, b) => a - b)) {
         const end = time + work.duration_minutes;
         if (end > minutes(a.end) || !this.fits(day, { start: time, end, plan })) continue;
         const draft = { ...work, date: day, time: clock(time) };
