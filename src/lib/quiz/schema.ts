@@ -93,16 +93,17 @@ export type Evaluation = {
   topics: { name: string; score: number; total: number }[];
 };
 
-const normalize = (s: string) =>
-  s
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[\s\p{P}]+/gu, " ")
-    .trim();
+const normalize = (s: string) => s.normalize("NFC").toLowerCase().replace(/\s+/gu, " ").trim();
 export function validSet(items: Item[], settings: Settings) {
   if (
     items.length !== settings.count ||
-    new Set(items.map((q) => normalize(q.text))).size !== items.length
+    new Set(
+      items.map((q) =>
+        normalize(q.text)
+          .replace(/[?!.]+$/u, "")
+          .trim(),
+      ),
+    ).size !== items.length
   )
     return false;
   if (settings.type === "mixed" && new Set(items.map((q) => q.type)).size !== 2) return false;

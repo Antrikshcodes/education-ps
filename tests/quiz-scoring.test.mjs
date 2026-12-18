@@ -104,3 +104,12 @@ test("private keys and evidence are only returned for checked or submitted quest
   assert.equal(feedbackFor(items, answers, false, true).filter(Boolean).length, 1);
   assert.equal(feedbackFor(items, answers, true, false).filter(Boolean).length, 5);
 });
+
+test("numeric and programming options preserve meaningful punctuation", () => {
+  for (const options of [
+    ["-1", "1", "2", "-2"],
+    ["a.b", "a-b", "a:b", "a,b"],
+  ]) {
+    assert.ok(validSet([{ ...questions[0], options }, ...questions.slice(1)], settings));
+  }
+});
