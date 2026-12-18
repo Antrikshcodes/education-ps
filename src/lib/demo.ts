@@ -20,6 +20,7 @@ export const sessions = [
   { title: "Review linear maps", time: "9:00 AM", duration: 30, done: true },
   { title: "Compare sorting methods", time: "2:30 PM", duration: 45, done: false },
   { title: "Recall memory models", time: "5:00 PM", duration: 20, done: false },
+  { title: "Practice eigenvectors", time: "7:30 PM", duration: 25, done: false },
 ];
 
 export const studyWeek = [
