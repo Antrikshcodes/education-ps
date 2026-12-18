@@ -35,6 +35,7 @@ test("private PDF migration restricts objects, text and pipeline writes across t
     "20261219000100_profiles_and_study_records",
     "20261219000200_private_pdf_library",
     "20261219000300_study_notes",
+    "20261219000400_document_tutor",
   ]) {
     await db.exec(readFileSync("supabase/migrations/" + name + ".sql", "utf8"));
   }
@@ -82,8 +83,36 @@ test("private PDF migration restricts objects, text and pipeline writes across t
     { code: "23514" },
   );
   assert.deepEqual(await rows("select style from study_notes"), [{ style: "exam" }]);
+  const ask = async () => (await rows("select public.claim_tutor_question() as ok"))[0].ok;
+  for (let i = 0; i < 20; i++) assert.equal(await ask(), true);
+  assert.equal(await ask(), false);
+  await denied("delete from tutor_usage");
+  const turn = (session = "null", previous = "null", sources = "[]") =>
+    `select public.save_tutor_turn('${id}',${session},${previous},'Explain  this page','An answer','${sources}') as chat`;
+  const [{ chat }] = await rows(turn("null", "null", '[{"page":1,"quote":"Private"}]'));
+  const session = "'" + chat + "'";
+  const transcript = "select id,role,sources from chat_messages order by created_at";
+  const pair = await rows(transcript);
+  assert.deepEqual(
+    pair.map((m) => m.role),
+    ["user", "assistant"],
+  );
+  assert.deepEqual(pair[1].sources, [{ page: 1, quote: "Private" }]);
+  assert.deepEqual(await rows("select title from chat_sessions"), [{ title: "Explain this page" }]);
+  await assert.rejects(rows(turn(session)), { code: "PT409" });
+  await assert.rejects(rows(turn(session, "'" + pair[1].id + "'", "{}")), { code: "23514" });
+  assert.equal((await rows(transcript)).length, 2);
+  const before = (await rows("select updated_at::text from chat_sessions"))[0].updated_at;
+  await rows(turn(session, "'" + pair[1].id + "'"));
+  assert.equal((await rows(transcript)).length, 4);
+  assert.notEqual((await rows("select updated_at::text from chat_sessions"))[0].updated_at, before);
   await db.exec(`set request.jwt.claim.sub = '${b}'`);
   assert.deepEqual(await rows(files), []);
+  assert.equal(await ask(), true);
+  assert.deepEqual(await rows(transcript), []);
+  assert.deepEqual(await rows("select id from chat_sessions"), []);
+  await denied(turn(session));
+  await denied(turn());
   assert.equal(await claim(), true);
   assert.deepEqual(await rows("select content from study_notes"), []);
   assert.deepEqual(await rows("update study_notes set style='concise' returning id"), []);
@@ -102,5 +131,7 @@ test("private PDF migration restricts objects, text and pipeline writes across t
   await denied("select * from documents");
   await denied("select * from study_notes");
   await denied("select public.claim_notes_generation()");
+  await denied("select public.claim_tutor_question()");
+  await denied(turn());
   assert.deepEqual(await rows("select name from storage.objects"), [{ name: "existing" }]);
 });
