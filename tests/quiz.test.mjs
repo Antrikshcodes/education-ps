@@ -176,3 +176,49 @@ test("missing credentials, usage limits, provider errors and invalid evidence ca
   fault = "";
   assert.equal(records.quizzes.length, count);
 });
+
+test("protected runner withholds keys in HTML and RSC, then results and personal dashboard reflect the submission", async () => {
+  const { id } = await read(post(generate));
+  const path = "/quizzes/" + id;
+  assert.equal((await request(path)).status, 303);
+  const reader = await request("/library/" + document, { cookie });
+  assert.ok(reader.html.includes("/quizzes?document=" + document));
+  const history = await request("/quizzes?document=" + document, { cookie });
+  assert.equal(history.status, 200);
+  for (const text of [
+    "Create a quiz",
+    "Difficulty",
+    "Exam preparation",
+    "True or false",
+    "Shuffle questions",
+    "Specific topic",
+    "Resume",
+    path,
+  ])
+    assert.ok(history.html.includes(text), text);
+  const runner = await request(path, { cookie });
+  assert.equal(runner.status, 200);
+  assert.match(runner.html, /Shape question 0/);
+  assert.match(runner.html, /Submit quiz/);
+  for (const page of [history, runner]) {
+    assert.doesNotMatch(page.html, /Private solution|three sides/);
+    assert.ok(!page.html.includes(process.env.ANTHROPIC_API_KEY));
+    assert.ok(!page.html.includes(process.env.SUPABASE_SERVICE_ROLE_KEY));
+  }
+  await read(post({ id, action: "submit", answers: [0, false, 0, false, 0], revision: 0 }));
+  const results = await request(path, { cookie });
+  assert.equal(results.status, 200);
+  for (const label of [
+    "Quiz results",
+    "Performance by topic",
+    "Private solution 0",
+    "Retake quiz",
+    "Review answers",
+    "/library/" + document + "?page=1",
+  ])
+    assert.ok(results.html.includes(label), label);
+  const dashboard = await request("/dashboard", { cookie });
+  for (const label of ["Latest Quiz Score", "100%", "Recent quizzes", path])
+    assert.ok(dashboard.html.includes(label), label);
+  assert.doesNotMatch(dashboard.html, /Private solution/);
+});
