@@ -2,9 +2,9 @@
 
 Learnova aims to help students turn their own course materials into a study routine. The planned workflow connects PDF readings to personalized notes, tutoring, recall practice and progress tracking.
 
-## Phase 6 scope
+## Phase 7 scope
 
-The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. Students can generate, save and reopen Claude study notes for their own processed PDFs. Students can also ask a document-grounded tutor questions and resume saved conversations. Quiz generation and activity tracking remain future work.
+The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. Students can generate, save and reopen Claude study notes for their own processed PDFs. Students can also ask a document-grounded tutor questions and resume saved conversations. Students can generate quizzes, save drafts, submit for objective scoring and review source evidence. Advanced activity tracking remains future work.
 
 | Route | Current behavior |
 | --- | --- |
@@ -14,7 +14,7 @@ The landing page is public. Workspace routes require a verified Supabase session
 | `/auth/callback` | Exchanges a confirmation or recovery code for a cookie-backed session |
 | `/reset-password` | Requires a verified session, validates matching passwords and requests global sign-out on success |
 | `/settings` | Signed-in email, editable profile name and local sign-out |
-| `/dashboard` | Account name, avatar or initials, recent and in-progress document summaries, and empty learning panels |
+| `/dashboard` | Account name, avatar or initials, recent and in-progress document summaries, recent quizzes, latest percentage and completed count |
 | `/dashboard?preview=1` | Phase 2 sample dashboard with four statistics, two readings, shared checklist, materials and activity chart |
 | `/library`, `/library/[slug]` | Private PDF upload, paginated document list, text reader, download and confirmed delete. The five searchable sample readings stay separate. |
 | `/library/[slug]/notes` | Private notes workspace, four styles, topic navigation, page references and saved versions |
@@ -22,6 +22,8 @@ The landing page is public. Workspace routes require a verified Supabase session
 | `/planner`, `/analytics` | Sample tasks shared with the preview dashboard and an example week of activity |
 | `/ai-tutor`, `/ai-tutor?document=<uuid>` | PDF selection, tutor history, conversation, source excerpts and follow-ups |
 | `/api/tutor` | Private library, sessions, transcript retrieval and streamed questions |
+| `/quizzes`, `/quizzes/[id]` | PDF quiz configuration, attempt history, runner and review |
+| `/api/quizzes` | Private attempt retrieval, generation, draft saving, feedback, submission and retakes |
 | `/flashcards` | Preview page with links to sample content |
 
 Use Control+K or Command+K to focus sample search. Enter opens the first match, the arrow keys move between results and Escape dismisses the list. Notifications and material actions open keyboard-accessible popovers.
@@ -44,14 +46,15 @@ Open [the local application](http://localhost:3000). The landing page and automa
 ### Connect a Supabase project
 
 1. Choose a Supabase project. Enable email and password sign-in in Authentication. Enable email confirmation for verified addresses.
-2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. Skip every migration already applied. A project up to date with Phase 5 needs only the fifth migration. Review any local schema changes first.
+2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. Skip every migration already applied. A project up to date with Phase 6 needs only the sixth migration. Review any local schema changes first.
    - [20261218000100_learning_foundation.sql](supabase/migrations/20261218000100_learning_foundation.sql) creates the original tables, profile trigger and initial policies.
    - [20261219000100_profiles_and_study_records.sql](supabase/migrations/20261219000100_profiles_and_study_records.sql) upgrades the schema in one transaction. It renames `profiles.display_name` to `full_name`, renames `notes` to `study_notes`, and moves existing `tutor_messages` into `chat_messages` with one session per owner and document. Existing filenames are derived from paths. Unknown byte counts stay null. The old column and table names are retired, so coordinate the app and SQL upgrade.
    - [20261219000200_private_pdf_library.sql](supabase/migrations/20261219000200_private_pdf_library.sql) adds extraction fields, creates the private bucket, protects Storage and restricts document writes. Run this migration with a Supabase project administrator role that can create policies on `storage.objects`. Check Storage after applying it. The `learnova-documents` bucket should be private, accept only `application/pdf`, and have a limit of 20 MiB. The project-wide upload limit must also allow 20 MiB.
    - [20261219000300_study_notes.sql](supabase/migrations/20261219000300_study_notes.sql) adds a constrained style to study notes and a protected generation quota. Legacy notes with null style stay intact and are excluded from the structured viewer.
    - [20261219000400_document_tutor.sql](supabase/migrations/20261219000400_document_tutor.sql) adds chat references, a tutor usage counter and functions for usage and atomic turn storage. Existing RLS remains enabled.
+   - [20261219000500_quiz_assessment.sql](supabase/migrations/20261219000500_quiz_assessment.sql) adds protected assessment data, scoring and usage limits. Clients reading quiz summaries must name permitted columns explicitly.
 3. Under Authentication → URL Configuration, use `http://localhost:3000` as the development Site URL. Allow `http://localhost:3000/auth/callback` as an exact redirect URL. For deployment use the HTTPS app origin and its matching callback. Keep the standard Supabase confirmation URL in both signup and password recovery email templates.
-4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that all five migrations succeeded.
+4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that all six migrations succeeded.
 5. Visit `/signup` with a test account. Open the email in the same browser, change your profile name and reload. Sign out, open a protected reading URL, and sign in to check the return path. From sign-in, use **Forgot password?**, follow the latest link in the same browser, set a new password and sign back in. Use a separate browser session to check isolation with another account.
 
 | Variable | Purpose |
@@ -60,8 +63,8 @@ Open [the local application](http://localhost:3000). The landing page and automa
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public project key for the browser and request-scoped clients |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Legacy alternative to the publishable key. Leave empty on new projects. |
 | `SITE_URL` | Trusted app origin for email links and cookie security. Use `http://localhost:3000` locally and an HTTPS origin in production. Required outside development. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Required server-only secret for PDF creation, extraction writes and deletion. Use a Supabase secret key or a legacy service_role key from the same project. Store it only in the server environment or ignored .env.local. Never paste secrets into chat or commit them. |
-| `ANTHROPIC_API_KEY` | Private Anthropic API key for study notes and tutoring. Server only. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Required server-only secret for PDF creation, extraction writes, deletion and private quiz operations. Use a Supabase secret key or a legacy service_role key from the same project. Store it only in the server environment or ignored .env.local. Never paste secrets into chat or commit them. |
+| `ANTHROPIC_API_KEY` | Private Anthropic API key for study notes, tutoring and quiz generation. Server only. |
 | `ANTHROPIC_MODEL` | Model ID for Claude structured output. Set on the server alongside the key. |
 
 ### Authentication and sessions
@@ -80,7 +83,8 @@ Next.js Proxy refreshes and verifies cookies via Supabase Auth, forwards replace
 | `notes_generation_limits` | One private usage window per account, removed when the profile is deleted |
 | `chat_sessions`, `chat_messages` | A titled conversation for one document and its ordered messages with role, content and source excerpts |
 | `tutor_usage` | Private per-account question counter, removed on profile deletion |
-| `quiz_sessions` | Document, title, number of correct answers and positive question count. A null score means incomplete. |
+| `quiz_sessions` | Document, configuration, protected questions and answers, revision, score, percentage and submission time |
+| `quiz_usage` | Private per-account generation quota |
 | `topic_progress` | Unique topic per owner and document, mastery from 0 to 100 and last study time |
 | `quizzes`, `quiz_attempts`, `flashcards`, `study_tasks`, `study_sessions` | Existing question sets, attempts, review and planner foundations retained for later phases |
 
@@ -88,7 +92,7 @@ Every table has RLS enabled. Anonymous clients have no grants. Authenticated use
 
 Learning records use owner checks for both existing and proposed rows. Composite foreign keys bind child rows to parents owned by the same user. Chat messages additionally require an existing session owned by the caller in both policy expressions. Renamed tables retain their original RLS settings. Deleting a document removes related study notes, chat history, quizzes and progress, while tasks and study sessions retain their history with a null document link. Deleting an account removes its records.
 
-User-editable scores and message roles are study data. Never trust them as official grades or system instructions. PDF originals use the private bucket described below.
+Quiz results are server-scored practice data. User-editable message roles are untrusted. Never trust them as official grades or system instructions. PDF originals use the private bucket described below.
 
 ### PDF ingestion and retrieval
 
@@ -145,6 +149,33 @@ Phase 6 replaces the tutor preview with a private workspace. After applying the 
 
 For live testing, configure the same Claude model as notes and check that the hosting environment supports streaming. With a non-sensitive PDF, ask a specific question, expand its sources, send a follow-up, start another session, sign back in and reopen both conversations. Stop a response and check for partial messages. Verify that a second account cannot open either the PDF or chat. Check the history panel and composer on a narrow screen.
 
+### PDF quizzes and assessment
+
+Phase 7 adds document-based practice. Apply the sixth migration and use the existing server credentials. Configure the Supabase service role key for private assessment storage and the Anthropic key and structured-output model for generation. No new dependencies or environment variables are required. Restart Next.js or redeploy after changing server settings.
+
+1. Choose **Create quiz** in a ready PDF or open **Quizzes**. Pick 5, 10, 15 or 20 questions, a difficulty, a format and a focus. Available formats are multiple choice, true or false and mixed. Choose full document, important concepts, exam preparation or a topic typed from the material. Optional question and option shuffles are independent.
+2. **Generate quiz** saves a new attempt. Use the question navigator to skip or revisit questions. In standard mode, change or clear answers before submitting. **Save and exit** persists a draft. Leaving without saving loses local changes. With immediate feedback, **Check and lock answer** permanently saves a selection before revealing its explanation. Unchecked selections can be cleared.
+3. Confirm submission to see your percentage, correct, incorrect and skipped counts, topic breakdown and explanations. Expand your review by opening linked source pages. History shows drafts and submitted attempts. Retakes reuse the original questions without a Claude request and preserve previous results. The personal dashboard shows the latest completed percentage, completed count and three newest attempts. The sample dashboard remains separate.
+
+#### Generation and scoring
+
+The server reads the verified owner's ready PDF and uses the tutor retriever to select up to eight 1,750-character passages. Whole-document mode samples across the reading. Other modes rank passages using focus terms or the requested topic. Claude receives those passages and the optional topic as untrusted data. Generation uses the existing server-only SDK, a 155-second overall deadline, a maximum of 6,500 output tokens per call and one repair attempt for invalid responses. Five attempts per ten minutes are allowed per account via `claim_quiz_generation()`.
+
+Zod validates all settings, question text, type, difficulty, topic, answer, options, explanation, passage ID and quote. The server checks question uniqueness, mixed coverage, requested count and supporting text. MCQs require four distinct choices with one zero-based index. Boolean questions require a boolean key and no options. The server assigns UUIDs and derives page numbers from reliable extraction metadata. Shuffling remaps the correct index. Missing evidence, insufficient material or malformed output prevents creation.
+
+Scoring compares the submitted choices with the private key using strict equality. A correct choice earns one point. Wrong and unanswered questions earn zero, with separate totals. The percentage is the rounded score divided by the full question count times 100. Topic counts are specific to the current attempt. Claude has no role in scoring. Elapsed time is omitted because a draft can span sessions. No mastery values are written to `topic_progress`.
+
+#### Routes and data protection
+
+- `/quizzes` shows configuration and paginated personal history. The optional `document` parameter selects a PDF. `/quizzes/[id]` renders the runner or review using an explicit public projection of the private row.
+- GET `/api/quizzes?id=<uuid>` returns that same projection. POST `/api/quizzes` accepts a strict, same-origin JSON body of at most 16 KiB. Actions are `generate`, `save`, `check`, `submit` and `retake`. Answers use positions in the stored order and contain only indices, booleans or null. No client score or key is accepted.
+- The migration retains the existing owner RLS policy and composite owner/document foreign key. Authenticated users receive column-level SELECT grants for summaries only. Direct client writes are revoked. The `assessment` JSON array holds questions, keys and evidence together. The `answers` array is private too. Only the server writer can access these columns. It bypasses RLS, so every lookup and update also filters by verified account and quiz ID. Inserts take their account from Supabase Auth. The server exposes feedback only for submitted attempts or individually locked answers.
+- A null `submitted_at` indicates a draft. Saving and submitting are conditional updates requiring the current revision and a null submission timestamp. Stale tabs and repeated submissions receive a conflict. Legacy summaries with null settings stay intact and outside the new history. Deleting the source PDF cascades to its attempts.
+
+**Limitations.** A verified quote proves that text exists in the source. It cannot guarantee a unique semantic answer or a correct interpretation. Long PDFs are sampled, so some topics can be missed. Topic focus uses keyword retrieval without a chapter index. Retakes are practice on previously seen questions.
+
+For live verification, use two test accounts. Generate a mixed quiz, save and resume, leave a question blank and submit. Check the percentage, source pages, history and dashboard. Try submitting twice, checking a locked answer again, opening the other account’s attempt and directly selecting the private columns with a regular user token. Verify rejection in each case. Check keyboard navigation and a narrow mobile display.
+
 ### Verification
 
 Before committing, run the checks in order.
@@ -156,7 +187,7 @@ npm run build
 npm test
 ```
 
-The route tests exercise the built Next.js request handler, proxy, server actions and callback in memory with simulated Auth and profile responses. They also verify page structure, navigation, sample data, cookie rotation, redirect destinations and access denial. The upload tests use real PDF bytes and the production worker with simulated Auth, PostgREST and Storage responses. The notes tests run the official SDK against simulated Claude responses, including malformed output, insufficient material, timeouts and throttling. Tutor tests also cover retrieval across 480 pages, blank and unknown pages, authenticated question flows, simulated Claude streams, interrupted replies, cancellation, session resumption and invalid references. PGlite runs the migrations with simulated Supabase roles, Storage tables and two users to check upgrades, isolation, restricted writes and cascades. No live accounts, network access or credentials are needed for the tests. Verify real email delivery and browser interactions separately. Use `npm start` after building to serve the production version.
+The route tests exercise the built Next.js request handler, proxy, server actions and callback in memory with simulated Auth and profile responses. They also verify page structure, navigation, sample data, cookie rotation, redirect destinations and access denial. The upload tests use real PDF bytes and the production worker with simulated Auth, PostgREST and Storage responses. The notes tests run the official SDK against simulated Claude responses, including malformed output, insufficient material, timeouts and throttling. Tutor tests also cover retrieval across 480 pages, blank and unknown pages, authenticated question flows, simulated Claude streams, interrupted replies, cancellation, session resumption and invalid references. Quiz tests check the production handler and rendered pages with simulated Claude and Supabase responses, including answer-key privacy, feedback locks, scoring, retakes and stale submissions. PGlite runs the migrations with simulated Supabase roles, Storage tables and two users to check upgrades, isolation, restricted writes and cascades. No live accounts, network access or credentials are needed for the tests. Verify real email delivery and browser interactions separately. Use `npm start` after building to serve the production version.
 
 For live verification, use two test accounts. Upload a small text PDF and a textless PDF, check their statuses and count, compare page text and test downloading. Confirm the second account cannot list, open, sign or delete the first account’s files. Delete a test PDF and verify its object and database row are gone. Check the 20 MiB boundary through the actual deployment.
 
@@ -177,6 +208,8 @@ The workspace layout keeps task state in a small React context. Client component
 | `src/app/api/documents/` | Authenticated upload, signed downloads, deletion and study notes API |
 | `src/lib/ai/`, `src/lib/notes/` | Claude SDK, prompts, evidence checks, chunking and Zod schemas |
 | `src/app/api/tutor/`, `src/lib/tutor/` | Tutor API, private queries, ranking, grounded responses and browser stream decoder |
+| `src/app/api/quizzes/`, `src/lib/quiz/` | Generation, private attempt storage, public projections and deterministic grading |
+| `src/components/quiz/` | Setup, interactive runner, question feedback, results and history |
 | `src/components/tutor/` | PDF selection, transcript, history, starter questions and composer |
 | `src/components/notes/` | Style selector, version history, Markdown reader and topic navigation |
 | `src/components/library/` | Drop zone, document list, reader and actions |
@@ -222,5 +255,6 @@ Vercel is the intended deployment target. Use this repository as the project roo
 4. **Document processing** — Private file storage, PDF ingestion, extraction and source references.
 5. **Study notes** — Claude generation, source quotes, four styles and version history.
 6. **AI Tutor** — PDF-based tutoring, streamed replies, verified excerpts and conversation history.
-7. **Future practice and planning** — Flashcards, quizzes, scheduled review and progress tracking.
-8. **Future release** — Accessibility review, integration tests, performance checks and Vercel deployment.
+7. **Quiz generation and assessment** — Document-grounded practice, draft resumption, evaluation, history and dashboard summaries.
+8. **Future practice and planning** — Flashcards, scheduled review and progress tracking.
+9. **Future release** — Accessibility review, integration tests, performance checks and Vercel deployment.
