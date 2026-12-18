@@ -1,4 +1,24 @@
-export function Avatar({ name }: { name: string }) {
+"use client";
+
+import Image from "next/image";
+import { useState } from "react";
+
+export function Avatar({ name, avatarUrl }: { name: string; avatarUrl?: string }) {
+  const [failed, setFailed] = useState<string>();
+  if (avatarUrl && failed !== avatarUrl) {
+    return (
+      <Image
+        src={avatarUrl}
+        unoptimized
+        referrerPolicy="no-referrer"
+        width={36}
+        height={36}
+        className="size-9 shrink-0 rounded-full object-cover ring-1 ring-black/5"
+        alt=""
+        onError={() => setFailed(avatarUrl)}
+      />
+    );
+  }
   const initials = name
     .split(/\s+/)
     .slice(0, 2)

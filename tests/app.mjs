@@ -23,17 +23,22 @@ export async function startApp() {
     user,
   });
   const calls = [];
+  const records = { documents: [], avatar: null, unavailable: false };
   const original = globalThis.fetch;
   globalThis.fetch = async (input, options) => {
     const req = new Request(input, options);
     const url = new URL(req.url);
     assert.equal(url.origin, "https://fixture.invalid");
     calls.push(url.pathname);
+    if (url.pathname.startsWith("/rest/")) {
+      assert.ok(issued.has(req.headers.get("authorization")));
+      assert.equal(req.headers.get("apikey"), process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+    }
     const json = (body, status = 200) => Response.json(body, { status });
     switch (url.pathname) {
       case "/auth/v1/signup": {
         const body = await req.json();
-        assert.equal(body.data.display_name, "Test Reader");
+        assert.equal(body.data.full_name, "Test Reader");
         assert.equal(url.searchParams.get("redirect_to"), "http://localhost:3000/auth/callback");
         assert.ok(body.code_challenge);
         return json(user);
@@ -50,13 +55,28 @@ export async function startApp() {
         issued.add("Bearer " + current.access_token);
         return json(current);
       }
+      case "/auth/v1/recover": {
+        const body = await req.json();
+        assert.ok(body.code_challenge);
+        assert.equal(url.searchParams.get("redirect_to"), "http://localhost:3000/auth/callback");
+        return json({});
+      }
       case "/auth/v1/user":
+        if (req.method === "PUT") {
+          assert.ok(issued.has(req.headers.get("authorization")));
+          assert.ok((await req.json()).password.length >= 8);
+          calls.push("password-update");
+        }
         return issued.has(req.headers.get("authorization"))
           ? json(user)
           : json({ message: "Invalid session" }, 401);
       case "/rest/v1/profiles":
         assert.equal(url.searchParams.get("id"), "eq." + user.id);
-        return json([{ display_name: "Test Reader" }]);
+        return json([{ full_name: "Test Reader", avatar_url: records.avatar }]);
+      case "/rest/v1/documents":
+        assert.equal(url.searchParams.get("user_id"), "eq." + user.id);
+        if (records.unavailable) return json({ message: "database diagnostic" }, 403);
+        return json(records.documents);
       case "/auth/v1/logout":
         return new Response(null, { status: 204 });
       default:
@@ -123,6 +143,7 @@ export async function startApp() {
   return {
     request,
     calls,
+    records,
     user,
     async close() {
       await app.close();

@@ -32,7 +32,7 @@ function Sparkline({ values, className }: { values: readonly number[]; className
   );
 }
 
-export function Statistics() {
+export function Statistics({ preview = true }: { preview?: boolean }) {
   return (
     <section
       aria-label="Learning statistics"
@@ -53,11 +53,13 @@ export function Statistics() {
             <div className="flex items-end justify-between gap-1">
               <div>
                 <p className="whitespace-nowrap text-2xl leading-tight font-semibold tracking-[-.045em] xl:text-[28px]">
-                  {value}
+                  {preview ? value : "—"}
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {preview ? detail : "No data yet"}
+                </p>
               </div>
-              <Sparkline values={trend} className={ink} />
+              {preview && <Sparkline values={trend} className={ink} />}
             </div>
           </Card>
         );

@@ -10,7 +10,13 @@ export async function GET(request: NextRequest) {
   const client = await serverClient("write");
   if (client && code && code.length <= 2048) {
     const { error, data } = await client.auth.exchangeCodeForSession(code);
-    if (!error && data.session) return NextResponse.redirect(origin + "/dashboard", { headers });
+    if (!error && data.session) {
+      // The SDK records the recovery flow alongside the PKCE verifier.
+      const recovery = "redirectType" in data && data.redirectType === "recovery";
+      return NextResponse.redirect(origin + (recovery ? "/reset-password" : "/dashboard"), {
+        headers,
+      });
+    }
   }
   return NextResponse.redirect(origin + "/login?error=confirmation", { headers });
 }

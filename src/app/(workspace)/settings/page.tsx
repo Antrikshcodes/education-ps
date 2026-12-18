@@ -30,6 +30,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             </p>
           )}
           <form action={signOut} className="border-t pt-5">
+            {query.error === "reset-signout" && (
+              <p role="alert" className="mb-3 text-sm text-destructive">
+                Password saved, but we couldn’t sign you out everywhere. Please sign out here.
+              </p>
+            )}
             {query.error === "signout" && (
               <p role="alert" className="mb-3 text-sm text-destructive">
                 Sign-out failed. Please try again.

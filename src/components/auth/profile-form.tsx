@@ -36,7 +36,7 @@ export function ProfileForm({
         try {
           const { error, data } = await browserClient(config)
             .from("profiles")
-            .update({ display_name: parsed.data })
+            .update({ full_name: parsed.data })
             .eq("id", id)
             .select("id")
             .single();

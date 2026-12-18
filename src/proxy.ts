@@ -20,7 +20,13 @@ export async function proxy(request: NextRequest) {
   const url = request.nextUrl.clone();
   const authPage = url.pathname === "/login" || url.pathname === "/signup";
   let response: NextResponse;
-  if (!user && !authPage) {
+  if (url.pathname === "/forgot-password") {
+    response = NextResponse.next({ request });
+  } else if (!user && url.pathname === "/reset-password") {
+    url.pathname = "/forgot-password";
+    url.search = "";
+    response = NextResponse.redirect(url, 303);
+  } else if (!user && !authPage) {
     const next = destination(url.pathname);
     url.pathname = "/login";
     url.search = "";
@@ -49,5 +55,7 @@ export const config = {
     "/flashcards/:path*",
     "/login",
     "/signup",
+    "/forgot-password",
+    "/reset-password",
   ],
 };

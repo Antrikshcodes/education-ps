@@ -10,12 +10,10 @@ import { Input } from "@/components/ui/input";
 export function AuthForm({
   signup,
   next,
-  enabled,
   confirmationError,
 }: {
   signup: boolean;
   next: string;
-  enabled: boolean;
   confirmationError: boolean;
 }) {
   const [state, action, pending] = useActionState(authenticate, {});
@@ -42,59 +40,61 @@ export function AuthForm({
           {signup ? "Set up your personal study space." : "Sign in to continue studying."}
         </p>
       </div>
-      {!enabled ? (
-        <p role="status" className="rounded-lg bg-accent p-4 text-sm text-accent-foreground">
-          Account access is awaiting setup. Configure Supabase and the site URL using PROJECT.md.
-        </p>
-      ) : (
-        <form action={action} className="space-y-4">
-          <input type="hidden" name="mode" value={signup ? "signup" : "login"} />
-          <input type="hidden" name="next" value={next} />
+      <form action={action} className="space-y-4">
+        <input type="hidden" name="mode" value={signup ? "signup" : "login"} />
+        <input type="hidden" name="next" value={next} />
+        {signup && (
+          <label className="block text-sm font-medium">
+            Full name
+            <Input className="mt-2" name="name" autoComplete="name" required maxLength={80} />
+          </label>
+        )}
+        <label className="block text-sm font-medium">
+          Email address
+          <Input
+            className="mt-2"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            maxLength={254}
+          />
+        </label>
+        <label className="block text-sm font-medium">
+          Password
+          <Input
+            className="mt-2"
+            name="password"
+            type="password"
+            required
+            maxLength={256}
+            autoComplete={signup ? "new-password" : "current-password"}
+            minLength={signup ? 8 : 1}
+          />
           {signup && (
-            <label className="block text-sm font-medium">
-              Full name
-              <Input className="mt-2" name="name" autoComplete="name" required maxLength={80} />
-            </label>
+            <span className="mt-2 block text-xs font-normal text-muted-foreground">
+              At least 8 characters
+            </span>
           )}
-          <label className="block text-sm font-medium">
-            Email address
-            <Input
-              className="mt-2"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              maxLength={254}
-            />
-          </label>
-          <label className="block text-sm font-medium">
-            Password
-            <Input
-              className="mt-2"
-              name="password"
-              type="password"
-              required
-              maxLength={256}
-              autoComplete={signup ? "new-password" : "current-password"}
-              minLength={signup ? 8 : 1}
-            />
-            {signup && (
-              <span className="mt-2 block text-xs font-normal text-muted-foreground">
-                At least 8 characters
-              </span>
-            )}
-          </label>
-          {(state.error || confirmationError) && (
-            <p role="alert" className="text-sm text-destructive">
-              {state.error ||
-                "This link could not be verified. Open the latest link in the browser you used to sign up, or try signing in."}
-            </p>
-          )}
-          <Button className="w-full" disabled={pending} type="submit">
-            {pending ? "Please wait…" : signup ? "Create account" : "Sign in"} <ArrowRight />
-          </Button>
-        </form>
-      )}
+        </label>
+        {!signup && (
+          <Link
+            href="/forgot-password"
+            className="block text-right text-sm font-medium text-accent-foreground hover:underline"
+          >
+            Forgot password?
+          </Link>
+        )}
+        {(state.error || confirmationError) && (
+          <p role="alert" className="text-sm text-destructive">
+            {state.error ||
+              "This link has expired or could not be verified. Open the latest email in the same browser, or request a new password link."}
+          </p>
+        )}
+        <Button className="w-full" disabled={pending} type="submit">
+          {pending ? "Please wait…" : signup ? "Create account" : "Sign in"} <ArrowRight />
+        </Button>
+      </form>
       <p className="text-center text-sm text-muted-foreground">
         {signup ? "Already have an account?" : "New to Learnova?"}{" "}
         <Link

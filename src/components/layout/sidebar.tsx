@@ -26,7 +26,7 @@ const navigation = [
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
-export function Sidebar({ name }: { name: string }) {
+export function Sidebar({ name, avatarUrl }: { name: string; avatarUrl?: string }) {
   const pathname = usePathname();
 
   return (
@@ -63,7 +63,7 @@ export function Sidebar({ name }: { name: string }) {
           className="flex items-center gap-2.5 rounded-lg p-2 transition-colors hover:bg-muted md:justify-center lg:justify-start"
           aria-label="Student profile and settings"
         >
-          <Avatar name={name} />
+          <Avatar name={name} avatarUrl={avatarUrl} />
           <div className="min-w-0 truncate text-sm font-medium md:hidden lg:block">
             {name}
             <p className="text-xs leading-5 font-normal text-muted-foreground">My account</p>

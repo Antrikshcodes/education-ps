@@ -4,19 +4,20 @@ Learnova aims to help students turn their own course materials into a study rout
 
 ## Phase 3 scope
 
-The landing page is public. Workspace routes require a verified Supabase session. The student name, initials, profile and sign-out action use the current account. Materials, learning statistics, notifications and planner tasks remain samples. Uploads, AI and persistent study activity are future work.
+The landing page is public. Workspace routes require a verified Supabase session. Profile changes persist and the personal dashboard reads document metadata. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. PDF uploads, AI features, quiz generation and activity tracking remain future work.
 
-| Route | What works today |
+| Route | Current behavior |
 | --- | --- |
-| `/` | Product introduction, in-page navigation, FAQ and sign-in links |
-| `/login`, `/signup` | Email and password forms with validation and confirmation guidance |
-| `/auth/callback` | Exchanges a confirmation code for a cookie-backed session |
-| `/settings` | Signed-in email, editable display name and sign out |
-| `/dashboard` | Four statistics, two in-progress readings, today’s tasks, recent materials and a seven-day activity chart |
-| `/library` | Local filters by title, course and file type. Upload Material leads here to explain the preview. |
-| `/library/[slug]` | Five authenticated sample readings with progress and prompts for paper practice |
-| `/planner` | Checkboxes and task completion shared with the dashboard during client navigation |
-| `/analytics` | Weekly totals and activity using the same snapshot as the dashboard |
+| `/` | Landing page, feature overview, FAQ, sign-in and dashboard links |
+| `/login`, `/signup` | Email and password forms, validation, confirmation guidance and recovery link |
+| `/forgot-password` | Requests a reset email without revealing whether an address is registered |
+| `/auth/callback` | Exchanges a confirmation or recovery code for a cookie-backed session |
+| `/reset-password` | Requires a verified session, validates matching passwords and requests global sign-out on success |
+| `/settings` | Signed-in email, editable profile name and local sign-out |
+| `/dashboard` | Account name, avatar or initials, recent and in-progress document summaries, and empty learning panels |
+| `/dashboard?preview=1` | Phase 2 sample dashboard with four statistics, two readings, shared checklist, materials and activity chart |
+| `/library`, `/library/[slug]` | Local search and five sample readings. Upload Material opens this preview. |
+| `/planner`, `/analytics` | Sample tasks shared with the preview dashboard and an example week of activity |
 | `/ai-tutor`, `/flashcards` | Preview pages with links to sample content |
 
 Use Control+K or Command+K to focus search. Enter opens the first match, the arrow keys move between results and Escape dismisses the list. Notifications and material actions open keyboard-accessible popovers.
@@ -38,17 +39,46 @@ Open [the local application](http://localhost:3000). The landing page and automa
 
 ### Connect a Supabase project
 
-1. Use a dedicated Supabase project. Under Authentication, enable email and password sign-in. Keep email confirmation enabled for verified addresses.
-2. In the Supabase SQL Editor, run [the initial migration](supabase/migrations/20261218000100_learning_foundation.sql) once as the project administrator. Alternatively, apply it through a linked Supabase CLI migration workflow. Choose one method. Review existing tables and triggers before applying to a nonempty project. The migration is transactional and intentionally fails on conflicting table names.
-3. Set the Auth Site URL to `http://localhost:3000` for local development. Add `http://localhost:3000/auth/callback` to allowed redirect URLs. Use the standard confirmation email link with the Supabase confirmation URL. If deploying, add the exact HTTPS callback for that environment and use the deployed origin as its Site URL.
-4. In `.env.local`, set `NEXT_PUBLIC_SUPABASE_URL` to the project URL and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to its public publishable key. A legacy anon key in `NEXT_PUBLIC_SUPABASE_ANON_KEY` is also supported. Set only one key. Set `SITE_URL` to the application origin above, without a path. Leave both server secrets empty. Restart Next.js after changing configuration.
-5. Visit `/signup`. Confirm the email in the same browser so the PKCE verifier cookie is available. With email confirmation disabled, signup returns directly to the workspace. Check the greeting, edit the name under Settings, refresh and sign out. Open a reading URL while signed out and sign in to check the return path. Check a second account in a separate browser session.
+1. Choose a Supabase project. Enable email and password sign-in in Authentication. Enable email confirmation for verified addresses.
+2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. On an existing Phase 3 project with the first migration already applied, run only the second. Review any local schema changes first.
+   - [20261218000100_learning_foundation.sql](supabase/migrations/20261218000100_learning_foundation.sql) creates the original tables, profile trigger and initial policies.
+   - [20261219000100_profiles_and_study_records.sql](supabase/migrations/20261219000100_profiles_and_study_records.sql) upgrades the schema in one transaction. It renames `profiles.display_name` to `full_name`, renames `notes` to `study_notes`, and moves existing `tutor_messages` into `chat_messages` with one session per owner and document. Existing filenames are derived from paths. Unknown byte counts stay null. The old column and table names are retired, so coordinate the app and SQL upgrade.
+3. Under Authentication → URL Configuration, use `http://localhost:3000` as the development Site URL. Allow `http://localhost:3000/auth/callback` as an exact redirect URL. For deployment use the HTTPS app origin and its matching callback. Keep the standard Supabase confirmation URL in both signup and password recovery email templates.
+4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that both migrations succeeded.
+5. Visit `/signup` with a test account. Open the email in the same browser, change your profile name and reload. Sign out, open a protected reading URL, and sign in to check the return path. From sign-in, use **Forgot password?**, follow the latest link in the same browser, set a new password and sign back in. Use a separate browser session to check isolation with another account.
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Required Supabase project origin from the Connect panel |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public project key for the browser and request-scoped clients |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Legacy alternative to the publishable key. Leave empty on new projects. |
+| `SITE_URL` | Trusted app origin for email links and cookie security. Use `http://localhost:3000` locally and an HTTPS origin in production. Required outside development. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Optional server secret. Leave blank. Phase 3 uses user sessions and RLS. |
+| `ANTHROPIC_API_KEY` | Optional future server integration. Leave blank. |
+
+### Authentication and sessions
+
+Server actions validate credentials with Zod and call Supabase Auth. Signup stores the chosen name as metadata. With confirmation disabled, signup can return a session immediately. Otherwise the email callback exchanges a code using the browser’s PKCE verifier. The SDK's recovery flow directs a successful exchange to `/reset-password`. Normal confirmation returns to the dashboard. The callback uses the configured origin and ignores user-provided destinations. For login, only known workspace paths are allowed.
+
+Next.js Proxy refreshes and verifies cookies via Supabase Auth, forwards replacements to the current render and the browser, and applies private cache headers. The workspace layout, reset page and personal data reads verify the viewer server-side. The password change action independently checks the session. Profile writes use the browser client with the public project key and owner-only database access. No privileged key is required. If the URL or public key is missing or invalid, access stays closed and account pages explain the setup.
 
 ### Database and access
 
-The migration creates `profiles` for existing accounts and provisions new profiles through a trigger on `auth.users`. Only the account owner can read a profile or change its display name. Email comes from Auth. Ownership never depends on user-editable metadata.
+| Table | Stored data and ownership |
+| --- | --- |
+| `profiles` | Auth UUID, full name, optional HTTPS avatar URL and timestamps. The trigger creates the row, and the original migration backfills existing users. |
+| `documents` | Owner, title, filename, type, byte size, owner-prefixed path, status, subject, progress and timestamps |
+| `study_notes` | Document, title, content and timestamps |
+| `chat_sessions`, `chat_messages` | A titled conversation for one document and its ordered messages with role and content |
+| `quiz_sessions` | Document, title, number of correct answers and positive question count. A null score means incomplete. |
+| `topic_progress` | Unique topic per owner and document, mastery from 0 to 100 and last study time |
+| `quizzes`, `quiz_attempts`, `flashcards`, `study_tasks`, `study_sessions` | Existing question sets, attempts, review and planner foundations retained for later phases |
 
-The other tables are `documents`, `notes`, `tutor_messages`, `quizzes`, `quiz_attempts`, `flashcards`, `study_tasks` and `study_sessions`. RLS and role grants restrict rows to the authenticated owner. Composite foreign keys keep document and quiz references within that owner. These tables are foundations for future features. Scores and message roles are user-controlled study data and must not be treated as trusted grades or instructions. A storage path is metadata only. No storage bucket or upload permissions are created.
+Every table has RLS enabled. Anonymous clients have no grants. Authenticated users can read their own profile and edit only its name and avatar. Profile creation and deletion follow the Auth account lifecycle. The trigger uses a fixed search path and no public execute privileges. Metadata never grants permissions.
+
+Learning records use owner checks for both existing and proposed rows. Composite foreign keys bind child rows to parents owned by the same user. Chat messages additionally require an existing session owned by the caller in both policy expressions. Renamed tables retain their original RLS settings. Deleting a document removes related study notes, chat history, quizzes and progress, while tasks and study sessions retain their history with a null document link. Deleting an account removes its records.
+
+User-editable scores and message roles are study data. Never trust them as official grades or system instructions. Storage paths are metadata only. No object bucket or upload policies are created.
 
 ### Verification
 
@@ -61,9 +91,9 @@ npm run build
 npm test
 ```
 
-The route tests exercise the built Next.js request handler, proxy, server actions and callback in memory with simulated Auth and profile responses. They also verify page structure, navigation, sample data, cookie rotation, redirect destinations and access denial. PGlite runs the migration against temporary PostgreSQL tables with simulated Supabase roles and two users. No live accounts, network access or credentials are needed for the tests. Verify real email delivery and browser interactions separately. Use `npm start` after building to serve the production version.
+The route tests exercise the built Next.js request handler, proxy, server actions and callback in memory with simulated Auth and profile responses. They also verify page structure, navigation, sample data, cookie rotation, redirect destinations and access denial. PGlite runs both migrations with simulated Supabase roles and two users, including upgrade, isolation and cascade checks. No live accounts, network access or credentials are needed for the tests. Verify real email delivery and browser interactions separately. Use `npm start` after building to serve the production version.
 
-For visual review, check a narrow phone, tablet and desktop. Open and dismiss the mobile menu, follow every navigation item, try an unmatched search and clear the filter. Check a task, visit the planner and return. Confirm the task stays checked until reload. Test both Continue links and the popovers with a keyboard.
+For visual review, check a narrow phone, tablet and desktop. Open and dismiss the mobile menu, follow every navigation item, try an unmatched search and clear the filter. Open the sample dashboard, check a task, visit the planner and return to the sample dashboard. Confirm the task stays checked until reload. Test both Continue links and the popovers with a keyboard.
 
 ## Architecture
 
@@ -71,7 +101,7 @@ Next.js App Router renders pages and layouts as Server Components by default. Th
 
 `src/proxy.ts` verifies the session with Supabase Auth, propagates refreshed cookies and prevents shared caching. The workspace layout and settings use the request-scoped `requireViewer()` check. Recheck authentication at any new sensitive operation and keep RLS enabled. Login, registration and local sign-out use server actions. The settings form uses the browser client to update the signed-in profile under RLS.
 
-The workspace layout keeps task state in a small React context. Client components handle navigation state, the mobile drawer, search, notifications, material actions, task completion and landing-page motion. Example records live in `src/lib/demo.ts`. Inter and the campus illustration are served locally. The account avatar shows initials. The weekly chart uses semantic HTML and CSS. The mini charts are decorative SVGs.
+The workspace layout keeps task state in a small React context. Client components handle navigation state, the mobile drawer, search, notifications, material actions, task completion and landing-page motion. Example records live in `src/lib/demo.ts`. Inter and the campus illustration are served locally. The account avatar falls back to initials if the profile has no usable image. The weekly chart uses semantic HTML and CSS. The mini charts are decorative SVGs.
 
 | Path | Responsibility |
 | --- | --- |
@@ -114,7 +144,7 @@ Vercel is the intended deployment target. Use this repository as the project roo
 
 1. **Foundation** — App Router, design system, navigation and sample workspace.
 2. **Dashboard and navigation** — Responsive sample workspace, study plan interactions and material previews.
-3. **Accounts and database** — Supabase Auth, user profiles, database and ownership policies.
+3. **Accounts and database** — Supabase Auth, password recovery, user profiles, personal dashboard, database and ownership policies.
 4. **Document processing** — Private file storage, PDF ingestion, extraction and source references.
 5. **Personalized study** — Server-side Claude API integration for grounded notes and tutoring.
 6. **Practice and planning** — Flashcards, quizzes, scheduled review and progress tracking.

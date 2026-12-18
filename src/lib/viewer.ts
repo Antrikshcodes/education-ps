@@ -15,10 +15,16 @@ export const requireViewer = cache(async () => {
 
   const { data: profile } = await client
     .from("profiles")
-    .select("display_name")
+    .select("full_name, avatar_url")
     .eq("id", user.id)
     .maybeSingle();
-  const parsed = nameSchema.safeParse(profile?.display_name);
+  const parsed = nameSchema.safeParse(profile?.full_name);
   const name = parsed.success ? parsed.data : "Student";
-  return { id: user.id, email: user.email, name, hasProfile: Boolean(profile) };
+  const avatarUrl =
+    typeof profile?.avatar_url === "string" &&
+    profile.avatar_url.startsWith("https://") &&
+    URL.canParse(profile.avatar_url)
+      ? profile.avatar_url
+      : undefined;
+  return { avatarUrl, id: user.id, email: user.email, name, hasProfile: Boolean(profile) };
 });

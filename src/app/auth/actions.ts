@@ -31,7 +31,7 @@ export async function authenticate(
     const { data, error } = await client.auth.signUp({
       ...input.data,
       options: {
-        data: { display_name: name.data },
+        data: { full_name: name.data },
         emailRedirectTo: origin + "/auth/callback",
       },
     });
@@ -65,4 +65,52 @@ export async function signOut() {
     if (error) redirect("/settings?error=signout");
   }
   redirect("/login");
+}
+
+type RecoveryState = { sent?: boolean; error?: string };
+
+export async function requestReset(
+  _previous: RecoveryState,
+  form: FormData,
+): Promise<RecoveryState> {
+  const email = credentials.shape.email.safeParse(form.get("email"));
+  if (!email.success) return { error: "Enter a valid email address." };
+  const origin = siteOrigin();
+  const client = await serverClient("write");
+  if (!origin || !client) return { error: "Password recovery is temporarily unavailable." };
+
+  const { error } = await client.auth.resetPasswordForEmail(email.data, {
+    redirectTo: origin + "/auth/callback",
+  });
+  if (error?.status === 429) return { error: "Please wait a few minutes before trying again." };
+  if (error && (!error.status || error.status >= 500)) {
+    return { error: "We couldn’t send the email. Try again shortly." };
+  }
+  // Do not disclose whether the address belongs to an account.
+  return { sent: true };
+}
+
+export async function updatePassword(
+  _previous: RecoveryState,
+  form: FormData,
+): Promise<RecoveryState> {
+  const input = z
+    .object({
+      password: z.string().min(8).max(256),
+      confirm: z.string().max(256),
+    })
+    .safeParse(Object.fromEntries(form));
+  if (!input.success) return { error: "Choose a password with 8 to 256 characters." };
+  if (input.data.password !== input.data.confirm) return { error: "The passwords don’t match." };
+
+  const client = await serverClient("write");
+  if (!client || !(await client.auth.getUser()).data.user) {
+    return { error: "Your session expired. Request a new link." };
+  }
+  const { error } = await client.auth.updateUser({ password: input.data.password });
+  if (error)
+    return { error: "Couldn’t save that password. Try a different one or request a fresh link." };
+  const { error: signOutError } = await client.auth.signOut({ scope: "global" });
+  if (signOutError) redirect("/settings?error=reset-signout");
+  redirect("/login?password=updated");
 }

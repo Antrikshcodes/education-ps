@@ -18,7 +18,8 @@ const readings = [
   "memory-and-cognition",
   "sorting-algorithms",
 ].map((slug) => "/library/" + slug);
-const pages = ["/", ...workspace, ...readings];
+const sample = "/dashboard?preview=1";
+const pages = ["/", ...workspace, ...readings, sample];
 const app = await startApp();
 after(() => app.close());
 const { request, user } = app;
@@ -63,7 +64,7 @@ for (const page of pages) {
       for (const dest of ["/", ...workspace]) assert.ok(targets.includes(dest), "Missing " + dest);
       const active = anchors.filter((tag) => tag.includes('aria-current="page"'));
       assert.equal(active.length, 1);
-      const current = readings.includes(page) ? "/library" : page;
+      const current = readings.includes(page) ? "/library" : page.split("?")[0];
       assert.ok(active[0].includes('href="' + current + '"'));
       assert.match(html, /aria-label="Search study materials"/);
       assert.match(html, /aria-label="Open menu"/);
@@ -75,7 +76,7 @@ for (const page of pages) {
 }
 
 test("dashboard actions lead to readings and the library", () => {
-  const html = markup("/dashboard");
+  const html = markup(sample);
   const actions = [...html.matchAll(/<a\b([^>]*)>(.*?)<\/a>/gs)].map(([, attributes, label]) => ({
     target: attributes.match(/href="([^"]+)"/)?.[1],
     label: label.replace(/<[^>]+>/g, "").trim(),
@@ -93,7 +94,7 @@ test("dashboard actions lead to readings and the library", () => {
 test("planner and dashboard start with the same four sample tasks", () => {
   const tasks = (page) => markup(page).match(/<ol\b[^>]*>.*?<\/ol>/s)?.[0];
   const plan = tasks("/planner");
-  assert.equal(plan, tasks("/dashboard"));
+  assert.equal(plan, tasks(sample));
   assert.equal(plan.match(/type="checkbox"/g)?.length, 4);
   assert.equal(plan.match(/checked=""/g)?.length, 1);
 });
@@ -208,4 +209,90 @@ test("a cookie claiming a user without a verified access token cannot open the w
   assert.equal(result.status, 303);
   assert.equal(result.location, "/login?next=%2Fdashboard");
   assert.doesNotMatch(result.html, /Test Reader|Sample study data/);
+});
+
+test("personal dashboard starts empty and keeps sample activity behind an explicit choice", () => {
+  const html = markup("/dashboard");
+  assert.match(html, /View sample dashboard/);
+  assert.match(html, /No materials yet/);
+  assert.match(html, /No data yet/);
+  assert.doesNotMatch(html, /7-day streak|86%|Linear Transformations|tasks complete|12h 30m/);
+  assert.match(markup(sample), /Sample dashboard/);
+  assert.match(markup(sample), /Exit sample/);
+});
+
+test("login and signup render branded email and password forms", async () => {
+  for (const path of ["/login", "/signup"]) {
+    const page = await request(path);
+    assert.equal(page.status, 200);
+    assert.match(page.html, /type="password"/);
+    assert.match(page.html, /type="email"/);
+    assert.match(page.html, /study-desk.webp/);
+  }
+  assert.match(login.html, /Forgot password/);
+});
+
+test("password recovery requires a verified session and checks confirmation before updating", async () => {
+  const direct = await request("/reset-password");
+  assert.equal(direct.location, "/forgot-password");
+  const start = await request("/forgot-password");
+  const bad = await request("/forgot-password", {
+    form: formFor(start.html, { email: "invalid" }),
+  });
+  assert.match(bad.html, /Enter a valid email/);
+  const email = await request("/forgot-password", {
+    form: formFor(start.html, { email: user.email }),
+  });
+  assert.match(email.html, /Check your inbox/);
+  assert.ok(email.cookie.includes("code-verifier="));
+  const callback = await request("/auth/callback?code=valid", { cookie: email.cookie });
+  assert.equal(callback.location, "http://localhost:3000/reset-password");
+  const cookie = callback.cookie;
+  const reset = await request("/reset-password", { cookie });
+  assert.match(reset.html, /Choose a new password/);
+  const password = crypto.randomUUID();
+  const mismatch = await request("/reset-password", {
+    cookie,
+    form: formFor(reset.html, { password, confirm: "different" }),
+  });
+  assert.match(mismatch.html, /passwords don’t match/);
+  assert.ok(!app.calls.includes("password-update"));
+  const saved = await request("/reset-password", {
+    cookie,
+    form: formFor(reset.html, { password, confirm: password }),
+  });
+  assert.ok(app.calls.includes("password-update"));
+  assert.equal(saved.location, "/login?password=updated");
+  assert.match(saved.cookie, /auth-token=(;|$)/);
+  assert.match((await request(saved.location)).html, /Password updated/);
+});
+
+test("personal dashboard uses authenticated document metadata and profile avatar", async () => {
+  app.records.documents = [
+    { id: crypto.randomUUID(), title: "My own reading", status: "ready", progress: 53 },
+  ];
+  app.records.avatar = "https://images.example.invalid/avatar.webp";
+  try {
+    const response = await request("/dashboard", session);
+    const html = response.html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "");
+    assert.equal(response.status, 200);
+    assert.match(html, /My own reading/);
+    assert.match(html, /53% complete/);
+    assert.match(html, /images.example.invalid\/avatar.webp/);
+    assert.doesNotMatch(html, /No materials yet|Linear Transformations/);
+  } finally {
+    app.records.documents = [];
+    app.records.avatar = null;
+  }
+});
+
+test("document lookup failures do not masquerade as an empty library or expose diagnostics", async () => {
+  app.records.unavailable = true;
+  try {
+    const { html } = await request("/dashboard", session);
+    assert.match(html, /Couldn’t load your materials/);
+    assert.doesNotMatch(html, /No materials yet|database diagnostic/);
+  } finally {
+    app.records.unavailable = false;
+  }
 });

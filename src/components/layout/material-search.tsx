@@ -65,7 +65,7 @@ export function MaterialSearch() {
         ref={input}
         aria-label="Search study materials"
         type="search"
-        placeholder="Search materials..."
+        placeholder="Search samples..."
         className="h-10 border-border bg-muted/80 pr-12 pl-10 shadow-none [&::-webkit-search-cancel-button]:hidden"
         value={query}
         onChange={(event) => {
@@ -98,9 +98,9 @@ export function MaterialSearch() {
         <div className="absolute top-full right-0 z-30 mt-2 max-h-[55dvh] w-full overflow-auto rounded-xl border bg-white p-2 shadow-lg">
           <p className="px-2 py-2 text-xs font-medium text-muted-foreground" role="status">
             {!query.trim()
-              ? "Study materials"
+              ? "Sample study materials"
               : results.length
-                ? results.length + " results"
+                ? results.length + " sample results"
                 : "No matching materials. Try a course name."}
           </p>
           {results.map((item) => (

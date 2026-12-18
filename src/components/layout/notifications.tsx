@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CalendarDays, Trophy } from "lucide-react";
+import { Bell, CalendarDays, ChartColumn } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -33,20 +33,20 @@ export function Notifications() {
           <Link href="/planner" className="flex gap-3 rounded-lg p-3 hover:bg-muted">
             <CalendarDays className="size-5 shrink-0 text-primary" />
             <span>
-              Today’s study plan
+              Explore the planner
               <span className="mt-1 block text-xs text-muted-foreground">
-                Review your four sessions.
+                Try a sample day with four sessions.
               </span>
             </span>
           </Link>
         </PopoverClose>
         <PopoverClose asChild>
           <Link href="/analytics" className="flex gap-3 rounded-lg p-3 hover:bg-muted">
-            <Trophy className="size-5 shrink-0 text-amber-600" />
+            <ChartColumn className="size-5 shrink-0 text-amber-600" />
             <span>
-              New personal best
+              Preview learning activity
               <span className="mt-1 block text-xs text-muted-foreground">
-                You studied seven days in a row.
+                See a sample week of study statistics.
               </span>
             </span>
           </Link>
