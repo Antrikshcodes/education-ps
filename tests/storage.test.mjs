@@ -1,3 +1,4 @@
+import { verifyFlashcards } from "./flashcard-policies.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -55,6 +56,9 @@ test("private PDF migration restricts objects, text and pipeline writes across t
     insert into quiz_sessions(user_id,document_id,title,total_questions,document_title,settings,assessment,answers)
       values ('${a}','${id}','Practice',5,'Notes','{}','[1,2,3,4,5]','[null,null,null,null,null]');
     reset role; set role authenticated; set request.jwt.claim.sub = '${a}';`);
+  await t.test("flashcard ownership, atomic storage, due queue and all four ratings", () =>
+    verifyFlashcards(db, a, b, id),
+  );
   const summary = "select title,score,percentage from quiz_sessions";
   assert.deepEqual(await rows(summary), [{ title: "Practice", score: null, percentage: null }]);
   await denied("select assessment from quiz_sessions");
