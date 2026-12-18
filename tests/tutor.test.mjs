@@ -68,13 +68,11 @@ function claude(body) {
   const events = [
     { type: "message_start", message: { role: "assistant", content: [] } },
     { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
-    ...payload
-      .match(/.{1,7}/g)
-      .map((text) => ({
-        type: "content_block_delta",
-        index: 0,
-        delta: { type: "text_delta", text },
-      })),
+    ...payload.match(/.{1,7}/g).map((text) => ({
+      type: "content_block_delta",
+      index: 0,
+      delta: { type: "text_delta", text },
+    })),
     { type: "content_block_stop", index: 0 },
     { type: "message_delta", delta: { stop_reason: "end_turn" } },
   ];
@@ -234,4 +232,55 @@ test("insufficient evidence is explicit and has no invented page links", async (
   assert.match(answer.content, /enough information/);
   assert.deepEqual(answer.sources, []);
   fault = "";
+});
+
+test("ready PDF links to protected tutor controls without serializing the source or secrets", async () => {
+  const path = "/ai-tutor?document=" + doc;
+  assert.equal((await request(path)).status, 303);
+  const reader = await request("/library/" + doc, { cookie });
+  assert.ok(reader.html.includes(path));
+  const page = await request(path, { cookie });
+  assert.equal(page.status, 200);
+  for (const label of [
+    "Study material",
+    "Physics",
+    "New session",
+    "History",
+    "Start simple",
+    "Step by step",
+    "Exam preparation",
+    "Send question",
+  ])
+    assert.ok(page.html.includes(label), label);
+  assert.ok(!page.html.includes(quote));
+  assert.ok(!page.html.includes(process.env.ANTHROPIC_API_KEY));
+  assert.ok(!page.html.includes(process.env.SUPABASE_SERVICE_ROLE_KEY));
+  const model = process.env.ANTHROPIC_MODEL;
+  try {
+    process.env.ANTHROPIC_MODEL = "";
+    const missing = await request(path, { cookie });
+    assert.match(missing.html, /Saved chats are still available/);
+    assert.equal((await ask()).status, 503);
+  } finally {
+    process.env.ANTHROPIC_MODEL = model;
+  }
+});
+
+test("reopening a transcript filters user-edited references that do not match the source", async () => {
+  const session = uuid();
+  chats.push({ id: session, user_id: user.id, document_id: doc });
+  messages.push({
+    id: uuid(),
+    session_id: session,
+    user_id: user.id,
+    content: "A legacy reply.",
+    role: "assistant",
+    sources: [
+      { page: 1, quote },
+      { page: 22, quote },
+      { page: 3, quote },
+    ],
+  });
+  const saved = await read(lookup({ document: doc, session }));
+  assert.deepEqual(saved.messages[0].sources, [{ page: 3, quote }]);
 });
