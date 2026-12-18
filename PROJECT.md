@@ -2,9 +2,9 @@
 
 Learnova aims to help students turn their own course materials into a study routine. The planned workflow connects PDF readings to personalized notes, tutoring, recall practice and progress tracking.
 
-## Phase 7 scope
+## Phase 8 scope
 
-The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. Students can generate, save and reopen Claude study notes for their own processed PDFs. Students can also ask a document-grounded tutor questions and resume saved conversations. Students can generate quizzes, save drafts, submit for objective scoring and review source evidence. Advanced activity tracking remains future work.
+The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. Students can generate, save and reopen Claude study notes for their own processed PDFs. Students can also ask a document-grounded tutor questions and resume saved conversations. Students can generate quizzes, save drafts, submit for objective scoring and review source evidence. Students can also generate flashcard decks from PDFs, review due cards and track mastery. Advanced activity tracking remains future work.
 
 | Route | Current behavior |
 | --- | --- |
@@ -14,7 +14,7 @@ The landing page is public. Workspace routes require a verified Supabase session
 | `/auth/callback` | Exchanges a confirmation or recovery code for a cookie-backed session |
 | `/reset-password` | Requires a verified session, validates matching passwords and requests global sign-out on success |
 | `/settings` | Signed-in email, editable profile name and local sign-out |
-| `/dashboard` | Account name, avatar or initials, recent and in-progress document summaries, recent quizzes, latest percentage and completed count |
+| `/dashboard` | Account name, avatar or initials, recent and in-progress document summaries, recent quizzes, latest percentage, completed count and flashcard activity |
 | `/dashboard?preview=1` | Phase 2 sample dashboard with four statistics, two readings, shared checklist, materials and activity chart |
 | `/library`, `/library/[slug]` | Private PDF upload, paginated document list, text reader, download and confirmed delete. The five searchable sample readings stay separate. |
 | `/library/[slug]/notes` | Private notes workspace, four styles, topic navigation, page references and saved versions |
@@ -24,7 +24,9 @@ The landing page is public. Workspace routes require a verified Supabase session
 | `/api/tutor` | Private library, sessions, transcript retrieval and streamed questions |
 | `/quizzes`, `/quizzes/[id]` | PDF quiz configuration, attempt history, runner and review |
 | `/api/quizzes` | Private attempt retrieval, generation, draft saving, feedback, submission and retakes |
-| `/flashcards` | Preview page with links to sample content |
+| `/flashcards`, `/flashcards?document=<uuid>` | PDF selection, generation, preview and personal deck library |
+| `/flashcards/[deck]`, `/flashcards/due` | Deck study, unscheduled browsing and daily review across decks |
+| `/api/flashcards` | Private deck and queue retrieval, generation, saving, renaming, deletion and ratings |
 
 Use Control+K or Command+K to focus sample search. Enter opens the first match, the arrow keys move between results and Escape dismisses the list. Notifications and material actions open keyboard-accessible popovers.
 
@@ -46,15 +48,17 @@ Open [the local application](http://localhost:3000). The landing page and automa
 ### Connect a Supabase project
 
 1. Choose a Supabase project. Enable email and password sign-in in Authentication. Enable email confirmation for verified addresses.
-2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. Skip every migration already applied. A project up to date with Phase 6 needs only the sixth migration. Review any local schema changes first.
+2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. Skip every migration already applied. A project up to date with Phase 7 needs only the seventh and eighth migrations. Review any local schema changes first.
    - [20261218000100_learning_foundation.sql](supabase/migrations/20261218000100_learning_foundation.sql) creates the original tables, profile trigger and initial policies.
    - [20261219000100_profiles_and_study_records.sql](supabase/migrations/20261219000100_profiles_and_study_records.sql) upgrades the schema in one transaction. It renames `profiles.display_name` to `full_name`, renames `notes` to `study_notes`, and moves existing `tutor_messages` into `chat_messages` with one session per owner and document. Existing filenames are derived from paths. Unknown byte counts stay null. The old column and table names are retired, so coordinate the app and SQL upgrade.
    - [20261219000200_private_pdf_library.sql](supabase/migrations/20261219000200_private_pdf_library.sql) adds extraction fields, creates the private bucket, protects Storage and restricts document writes. Run this migration with a Supabase project administrator role that can create policies on `storage.objects`. Check Storage after applying it. The `learnova-documents` bucket should be private, accept only `application/pdf`, and have a limit of 20 MiB. The project-wide upload limit must also allow 20 MiB.
    - [20261219000300_study_notes.sql](supabase/migrations/20261219000300_study_notes.sql) adds a constrained style to study notes and a protected generation quota. Legacy notes with null style stay intact and are excluded from the structured viewer.
    - [20261219000400_document_tutor.sql](supabase/migrations/20261219000400_document_tutor.sql) adds chat references, a tutor usage counter and functions for usage and atomic turn storage. Existing RLS remains enabled.
    - [20261219000500_quiz_assessment.sql](supabase/migrations/20261219000500_quiz_assessment.sql) adds protected assessment data, scoring and usage limits. Clients reading quiz summaries must name permitted columns explicitly.
+   - [20261219000600_flashcard_decks.sql](supabase/migrations/20261219000600_flashcard_decks.sql) groups legacy cards by owner and document, preserves deadlines, and adds private decks, review history, usage controls and transactional saves.
+   - [20261219000700_spaced_repetition.sql](supabase/migrations/20261219000700_spaced_repetition.sql) adds atomic review scheduling, the ordered queue and personal totals.
 3. Under Authentication → URL Configuration, use `http://localhost:3000` as the development Site URL. Allow `http://localhost:3000/auth/callback` as an exact redirect URL. For deployment use the HTTPS app origin and its matching callback. Keep the standard Supabase confirmation URL in both signup and password recovery email templates.
-4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that all six migrations succeeded.
+4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that all eight migrations succeeded.
 5. Visit `/signup` with a test account. Open the email in the same browser, change your profile name and reload. Sign out, open a protected reading URL, and sign in to check the return path. From sign-in, use **Forgot password?**, follow the latest link in the same browser, set a new password and sign back in. Use a separate browser session to check isolation with another account.
 
 | Variable | Purpose |
@@ -63,8 +67,8 @@ Open [the local application](http://localhost:3000). The landing page and automa
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public project key for the browser and request-scoped clients |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Legacy alternative to the publishable key. Leave empty on new projects. |
 | `SITE_URL` | Trusted app origin for email links and cookie security. Use `http://localhost:3000` locally and an HTTPS origin in production. Required outside development. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Required server-only secret for PDF creation, extraction writes, deletion and private quiz operations. Use a Supabase secret key or a legacy service_role key from the same project. Store it only in the server environment or ignored .env.local. Never paste secrets into chat or commit them. |
-| `ANTHROPIC_API_KEY` | Private Anthropic API key for study notes, tutoring and quiz generation. Server only. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Required server-only secret for PDF creation, extraction writes, deletion, private quiz operations, flashcard preview signing and deck saves. Use a Supabase secret key or a legacy service_role key from the same project. Store it only in the server environment or ignored .env.local. Never paste secrets into chat or commit them. |
+| `ANTHROPIC_API_KEY` | Private Anthropic API key for study notes, tutoring, quizzes and flashcard generation. Server only. |
 | `ANTHROPIC_MODEL` | Model ID for Claude structured output. Set on the server alongside the key. |
 
 ### Authentication and sessions
@@ -86,11 +90,14 @@ Next.js Proxy refreshes and verifies cookies via Supabase Auth, forwards replace
 | `quiz_sessions` | Document, configuration, protected questions and answers, revision, score, percentage and submission time |
 | `quiz_usage` | Private per-account generation quota |
 | `topic_progress` | Unique topic per owner and document, mastery from 0 to 100 and last study time |
-| `quizzes`, `quiz_attempts`, `flashcards`, `study_tasks`, `study_sessions` | Existing question sets, attempts, review and planner foundations retained for later phases |
+| `flashcard_decks` | Owner, PDF, title, generation settings and timestamps |
+| `flashcards` | Prompt, answer, type, topic, difficulty, source page and quote, counters, ease, interval, stage, last rating, last review time and next deadline in `review_at` |
+| `flashcard_reviews`, `flashcard_usage` | Private rating events with before and after intervals, and a separate per-account generation counter |
+| `quizzes`, `quiz_attempts`, `study_tasks`, `study_sessions` | Existing question sets, attempts and planner foundations retained for later phases |
 
 Every table has RLS enabled. Anonymous clients have no grants. Authenticated users can read their own profile and edit only its name and avatar. Profile creation and deletion follow the Auth account lifecycle. The trigger uses a fixed search path and no public execute privileges. Metadata never grants permissions.
 
-Learning records use owner checks for both existing and proposed rows. Composite foreign keys bind child rows to parents owned by the same user. Chat messages additionally require an existing session owned by the caller in both policy expressions. Renamed tables retain their original RLS settings. Deleting a document removes related study notes, chat history, quizzes and progress, while tasks and study sessions retain their history with a null document link. Deleting an account removes its records.
+Learning records use owner checks for both existing and proposed rows. Composite foreign keys bind child rows to parents owned by the same user. Chat messages additionally require an existing session owned by the caller in both policy expressions. Renamed tables retain their original RLS settings. Deleting a document removes related study notes, chat history, quizzes, flashcard decks, reviews and progress, while tasks and study sessions retain their history with a null document link. Deleting an account removes its records.
 
 Quiz results are server-scored practice data. User-editable message roles are untrusted. Never trust them as official grades or system instructions. PDF originals use the private bucket described below.
 
@@ -176,6 +183,61 @@ Scoring compares the submitted choices with the private key using strict equalit
 
 For live verification, use two test accounts. Generate a mixed quiz, save and resume, leave a question blank and submit. Check the percentage, source pages, history and dashboard. Try submitting twice, checking a locked answer again, opening the other account’s attempt and directly selecting the private columns with a regular user token. Verify rejection in each case. Check keyboard navigation and a narrow mobile display.
 
+### Flashcards and daily review
+
+Phase 8 uses the existing Supabase and Anthropic configuration. On a Phase 7 database apply the two flashcard migrations in order before enabling the new routes. Verify the server has `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY` and a structured-output `ANTHROPIC_MODEL`. A host must allow enough execution time for generation. Existing decks can still be reviewed when Claude is unavailable.
+
+**Student workflow**
+
+1. Open **Create flashcards** on a ready PDF or choose a reading under **Flashcards**. Pick 10, 20, 30 or 50 cards, a difficulty (easy, medium, hard or mixed), a type (concept, question, formula or mixed) and a focus (entire document, important concepts, exam preparation or a specific topic or chapter).
+2. Inspect each prompt, answer and excerpt. Name the deck and choose **Save and study**, or discard the preview. Leaving the page loses an unsaved preview. Search saved decks by title or PDF, sort by date, due count or title, rename, or confirm deletion.
+3. Tap or click the card to reveal the answer. Space flips the card, arrows navigate the current queue and 1–4 rate a revealed answer. Each accepted rating saves immediately. Return to a deck to review remaining due cards, or choose **Review due cards** to work across decks. **Browse all** skips scheduling and remembers just the last card ID on the device when local storage is available. Finish clears the bookmark.
+4. The personal dashboard shows deck, card, mastered and currently due counts plus reviews today. The sample dashboard remains separate.
+
+**Generation and storage**
+
+The server retrieves text only for a ready document belonging to the verified user. The tutor retrieval module samples or ranks up to eight overlapping passages of up to 1,750 characters. The official Claude SDK receives numbered excerpts, the topic and earlier prompts as untrusted data. Generation uses one to three sequential batches, up to 20 cards each, with a ceiling of 300 plus 240 output tokens per requested card per batch. One repair attempt is shared across batches. The generation deadline is 165 seconds, with a 75-second SDK timeout per call.
+
+Zod validates the structure and bounds. Checks reject wrong counts, unsupported difficulty or type mixes, duplicate normalized prompts, identical fronts and backs, and quotes missing from their cited passages. Page numbers come from the server only when the extracted page count is reliable. Insufficient evidence or an invalid final batch stops generation without saving a partial deck.
+
+The server signs the preview and owner ID with HMAC-SHA256 using a dedicated key derived from the server secret. Only the title can change at save time. Rotating that secret invalidates pending previews. The save path verifies the signature and source ownership, then calls the service-only `save_flashcard_deck` transaction. Stable IDs prevent duplicate inserts. Owner-scoped foreign keys bind cards to their deck and PDF. Deleting a deck removes its cards and review history and keeps the PDF. Deleting a PDF also removes its decks.
+
+**Private API**
+
+`/api/flashcards` checks the Supabase session. POST requires the configured origin, JSON, a strict command schema and a body of at most 256 KiB. The generation counter allows five attempts per account per ten-minute window, including failed calls after the quota claim.
+
+| Request | Result |
+| --- | --- |
+| GET without parameters | Personal deck summaries and today’s review count |
+| GET with `?deck=due` or `?deck=<uuid>` | Due cards across decks or in one owned deck. Add `&browse=1` to a deck UUID for unscheduled practice. |
+| POST `generate` | Document ID and settings produce a signed preview |
+| POST `save` | Title, preview and proof create the deck and cards together |
+| POST `rename` or `delete` | Changes one owned deck by UUID |
+| POST `rate` | Deck ID, card ID, expected review count and rating return the next deadline, stage, interval and review count |
+
+RLS restricts reads to the owner. Authenticated users can update a deck title or delete a deck. Direct card, history and quota writes are denied. The protected rating function checks the authenticated owner and deck, locks the card, rejects early and stale ratings, updates progress and appends one review in a single transaction. A conflict returns HTTP 409. Refresh before retrying if a request’s outcome is unclear.
+
+**Schedule**
+
+This is a four-rating adaptation of [SM-2](https://www.supermemo.com/en/blog/application-of-a-computer-to-improve-the-results-obtained-in-working-with-the-supermemo-method). Each card has one schedule. PostgreSQL supplies all timestamps. New cards start due with ease 2.50, zero reviews and zero consecutive successes. Every rating increments the review count. Successful ratings increment the consecutive count.
+
+| Rating | Effect on the next review |
+| --- | --- |
+| Again | Reset consecutive successes and interval to zero, preserve ease and retry in 10 minutes |
+| Hard | Use the greater of the previous interval plus one day and 1.2 times the previous interval rounded up |
+| Good | Schedule 1 day on the first success, 6 on the second, then multiply the previous interval by the previous ease and round up |
+| Easy | Schedule 4 days on the first success, 8 on the second, then multiply the previous interval by the previous ease and 1.3 and round up |
+
+After computing the interval, Hard lowers ease by 0.14, Good leaves it unchanged and Easy adds 0.10. Ease stays within 1.30–3.00. Intervals are capped at 3,650 days of 24 hours each. A card is learning with fewer than two consecutive successes, otherwise in review. Good or Easy marks it mastered with at least three consecutive successes and an interval of at least 21 days. A lapse returns it to learning.
+
+Due today includes cards already due at query time. Previously reviewed cards come before new ones, earliest deadlines first. A queue holds at most 100 cards. Continue with another batch or refresh to pick up newly due cards. Activity counts rating events since UTC midnight and excludes deleted cards. The UI displays review dates in the device’s time zone after hydration. Open sessions show a snapshot plus ratings accepted in that session. Refresh to reconcile changes from another tab or a UTC date change.
+
+**Verification and limits**
+
+The Node tests cover input validation, a real PDF fixture, simulated Claude and Supabase calls, multi-batch generation, invalid quotes, quota errors, preview tampering, protected pages, browsing and resumption. Local PostgreSQL tests exercise legacy upgrades, atomic saves, all ratings, due order, mastery and lapses, stale writes, cascades and two-account isolation. For live verification, use two accounts with different PDFs. Check the source links, retry and resume a review, confirm the second account cannot access or rate the first account’s cards, and exercise the controls on mobile and desktop.
+
+Exact quote checks establish source presence. They cannot prove that the model interpreted the passage correctly or detect every paraphrased duplicate. Large PDFs are sampled and topic search uses keywords. A narrow source may support fewer cards than requested. No OCR, automated reminders or advanced analytics are included.
+
 ### Verification
 
 Before committing, run the checks in order.
@@ -209,6 +271,8 @@ The workspace layout keeps task state in a small React context. Client component
 | `src/lib/ai/`, `src/lib/notes/` | Claude SDK, prompts, evidence checks, chunking and Zod schemas |
 | `src/app/api/tutor/`, `src/lib/tutor/` | Tutor API, private queries, ranking, grounded responses and browser stream decoder |
 | `src/app/api/quizzes/`, `src/lib/quiz/` | Generation, private attempt storage, public projections and deterministic grading |
+| `src/app/api/flashcards/`, `src/lib/flashcards/` | Validated commands, Claude generation, signed previews, queues and storage |
+| `src/components/flashcards/` | Generator, deck library, study controls, local dates and dashboard summary |
 | `src/components/quiz/` | Setup, interactive runner, question feedback, results and history |
 | `src/components/tutor/` | PDF selection, transcript, history, starter questions and composer |
 | `src/components/notes/` | Style selector, version history, Markdown reader and topic navigation |
@@ -256,5 +320,5 @@ Vercel is the intended deployment target. Use this repository as the project roo
 5. **Study notes** — Claude generation, source quotes, four styles and version history.
 6. **AI Tutor** — PDF-based tutoring, streamed replies, verified excerpts and conversation history.
 7. **Quiz generation and assessment** — Document-grounded practice, draft resumption, evaluation, history and dashboard summaries.
-8. **Future practice and planning** — Flashcards, scheduled review and progress tracking.
+8. **Flashcards and spaced repetition** — PDF-based generation, private decks, scheduled reviews and dashboard totals. Planner automation and advanced analytics remain future work.
 9. **Future release** — Accessibility review, integration tests, performance checks and Vercel deployment.
