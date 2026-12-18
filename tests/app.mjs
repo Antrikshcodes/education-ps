@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 
 // Run the production Next.js handler, including Proxy and Server Actions,
 // without listening on a port or connecting to a real Supabase project.
-export async function startApp({ claude, tutor } = {}) {
+export async function startApp({ claude, tutor, flashcards } = {}) {
   process.env.NODE_ENV = "production";
   process.env.NEXT_TELEMETRY_DISABLED = "1";
   process.env.SITE_URL = "http://localhost:3000";
@@ -48,10 +48,17 @@ export async function startApp({ claude, tutor } = {}) {
     if (url.pathname === "/rest/v1/documents" || url.pathname.startsWith("/storage/"))
       return documents.handle(req, url);
     if (url.pathname === "/rest/v1/quiz_sessions") return quizzes(req, url);
+    if (flashcards && url.pathname === "/rest/v1/rpc/save_flashcard_deck") {
+      assert.ok(req.headers.get("apikey") === process.env.SUPABASE_SERVICE_ROLE_KEY);
+      return flashcards(req, url, user);
+    }
     if (url.pathname.startsWith("/rest/")) {
       assert.ok(issued.has(req.headers.get("authorization")));
       assert.equal(req.headers.get("apikey"), process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
     }
+    if (flashcards && url.pathname.includes("flashcard")) return flashcards(req, url, user);
+    if (url.pathname === "/rest/v1/rpc/flashcard_overview")
+      return Response.json({ today: 0, decks: [] });
     if (tutor && /^\/rest\/v1\/(chat_|rpc\/(claim_tutor|save_tutor))/.test(url.pathname))
       return tutor(req, url, user, records);
     const json = (body, status = 200) => Response.json(body, { status });
