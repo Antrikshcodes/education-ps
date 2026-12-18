@@ -1,0 +1,30 @@
+export const materials = [
+  { title: "Linear transformations", course: "Linear Algebra", pages: 18, lastRead: "Today" },
+  { title: "Memory and cognition", course: "Psychology", pages: 24, lastRead: "Yesterday" },
+  { title: "Sorting algorithms", course: "Computer Science", pages: 12, lastRead: "2 days ago" },
+  {
+    title: "Eigenvalues and eigenvectors",
+    course: "Linear Algebra",
+    pages: 16,
+    lastRead: "3 days ago",
+  },
+  { title: "Attention and perception", course: "Psychology", pages: 22, lastRead: "Last week" },
+];
+
+export type Material = (typeof materials)[number];
+
+export const sessions = [
+  { title: "Review linear maps", time: "9:00 AM", duration: 30, done: true },
+  { title: "Compare sorting methods", time: "2:30 PM", duration: 45, done: false },
+  { title: "Recall memory models", time: "5:00 PM", duration: 20, done: false },
+];
+
+export const studyWeek = [
+  { day: "Mon", minutes: 45 },
+  { day: "Tue", minutes: 60 },
+  { day: "Wed", minutes: 35 },
+  { day: "Thu", minutes: 70 },
+  { day: "Fri", minutes: 30 },
+  { day: "Sat", minutes: 0 },
+  { day: "Sun", minutes: 0 },
+];

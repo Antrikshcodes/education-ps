@@ -1,0 +1,103 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+:root {
+  --background: #ffffff;
+  --foreground: #1b1a23;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: #6945df;
+  --primary-foreground: #ffffff;
+  --secondary: #24232c;
+  --secondary-foreground: #ffffff;
+  --muted: #f8f8fb;
+  --muted-foreground: #60616e;
+  --accent: #f1edff;
+  --accent-foreground: #5d3ac5;
+  --destructive: #ba273e;
+  --border: #e7e6ec;
+  --input: #dad9e1;
+  --ring: #7853ef;
+  --radius: 0.625rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 6px);
+}
+
+@theme {
+  --font-sans: "Inter Variable", Arial, sans-serif;
+  --font-display: Georgia, "Times New Roman", serif;
+  --spacing: 0.25rem;
+  --shadow-control: 0 1px 2px #2115390d, inset 0 1px 0 #ffffff1a;
+  --shadow-panel: 0 2px 4px #24183b04, 0 6px 18px #24183b03;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply text-balance font-semibold tracking-tight;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-4 outline-ring;
+  }
+  button:enabled,
+  summary {
+    cursor: pointer;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  ::selection {
+    @apply bg-violet-200 text-foreground;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility container-page {
+  width: min(88%, 74rem);
+  margin-inline: auto;
+}
