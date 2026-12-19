@@ -1,3 +1,5 @@
+import { personalRewards } from "@/lib/rewards/server";
+import { ProgressSummary } from "@/components/rewards/progress";
 import { personalReport } from "@/lib/analytics/report";
 import { duration } from "@/components/analytics/format";
 import { plus } from "@/lib/planner/time";
@@ -90,7 +92,8 @@ export async function PersonalOverview() {
       ?.from("documents")
       .select("id,title,progress,status", { count: "exact" })
       .eq("user_id", viewer.id);
-  const [report, planner, flashcards, quizzes, recent, current] = await Promise.all([
+  const [rewards, report, planner, flashcards, quizzes, recent, current] = await Promise.all([
+    personalRewards(),
     personalReport("7"),
     snapshot(client ?? null),
     client ? overview(client) : null,
@@ -110,6 +113,15 @@ export async function PersonalOverview() {
   ]);
   return (
     <>
+      <div className="col-span-full">
+        {rewards ? (
+          <ProgressSummary data={rewards} compact />
+        ) : (
+          <Link className="text-sm text-muted-foreground hover:underline" href="/achievements">
+            Achievements · Progress unavailable
+          </Link>
+        )}
+      </div>
       <section className="flex min-w-0 flex-col gap-3">
         <SectionHeading title="Continue Learning" href="/library" label="Explore library" />
         <DocumentPanel items={current?.data ?? null} resume />
