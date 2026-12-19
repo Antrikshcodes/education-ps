@@ -9,6 +9,16 @@ export function requestClient(store: CookieMethodsServer) {
   if (!config || !origin) return null;
   return createServerClient(config.url, config.key, {
     cookies: store,
+    global: {
+      fetch: (input, init) => {
+        const timeout = AbortSignal.timeout(30000);
+        return fetch(input, {
+          ...init,
+          cache: "no-store",
+          signal: init?.signal ? AbortSignal.any([timeout, init.signal]) : timeout,
+        });
+      },
+    },
     cookieOptions: { secure: origin.startsWith("https:"), sameSite: "lax" },
   });
 }

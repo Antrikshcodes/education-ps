@@ -18,8 +18,9 @@ export function objectPath(owner: string, id: string) {
 }
 
 export async function authorize(request: Request) {
-  if (request.method !== "GET" && request.headers.get("origin") !== siteOrigin()) {
-    return problem("Use the Learnova site to change documents.", 403);
+  const origin = siteOrigin();
+  if (request.method !== "GET" && (!origin || request.headers.get("origin") !== origin)) {
+    return problem("Use the Learnova site to make this request.", 403);
   }
   const client = await serverClient("write");
   if (!client) return problem("Account access is unavailable.", 503);
@@ -27,7 +28,9 @@ export async function authorize(request: Request) {
     data: { user },
     error,
   } = await client.auth.getUser();
-  if (error || !user) return problem("Sign in again to access your library.", 401);
+  if (error && (!error.status || error.status >= 500) && error.name !== "AuthSessionMissingError")
+    return problem("Couldn’t verify your account. Try again shortly.", 503);
+  if (error || !user) return problem("Sign in again to continue.", 401);
   return { client, owner: user.id };
 }
 
