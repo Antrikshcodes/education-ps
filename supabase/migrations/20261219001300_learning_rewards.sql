@@ -172,6 +172,7 @@ declare
   g jsonb:=learnova_rewards.goal(u,d,zone);
   key text:=to_char(d,'YYYY-MM-DD');
 begin
+  if (g->>'earned')::boolean then return; end if;
   if (g->>'target')::int>0 and (g->>'done')::bigint>=(g->>'target')::int then
     if learnova_rewards.credit(u,'goal',key,d,clock_timestamp()) then
       insert into public.reward_notifications(user_id,kind,event_key,message)
@@ -231,7 +232,9 @@ language sql stable set search_path='' as $$
   ) mastered
 $$;
 
-create function learnova_rewards.metrics(u uuid,run jsonb) returns jsonb
+-- A task or timer cannot add scored evidence. Stop scanning assessments once
+-- every topic milestone has been earned, including on subsequent page loads.
+create function learnova_rewards.metrics(u uuid,run jsonb,scored boolean default true) returns jsonb
 language sql stable set search_path='' as $$
   select jsonb_build_object(
     'sessions',count(*) filter(where kind='session'),
@@ -239,7 +242,12 @@ language sql stable set search_path='' as $$
     'quizzes',count(*) filter(where kind='quiz'),
     'perfect',count(*) filter(where kind='quiz' and perfect),
     'reviews',count(*) filter(where kind='review'),
-    'streak',run->'longest','topics',learnova_rewards.mastered(u),
+    'streak',run->'longest',
+    'topics',case when scored and exists (
+      select from learnova_rewards.catalog() c where c.metric='topics' and not exists(
+        select from public.xp_transactions t where t.user_id=u and t.kind='achievement' and t.reference_id=c.id
+      )
+    ) then learnova_rewards.mastered(u) else 0 end,
     'plans',(select count(*) from (
       select plan_id from public.study_tasks where user_id=u and plan_id is not null
       group by plan_id having bool_and(status='completed') and max(completed_at)<=clock_timestamp()
@@ -247,10 +255,10 @@ language sql stable set search_path='' as $$
   ) from public.xp_transactions where user_id=u
 $$;
 
-create function learnova_rewards.unlock(u uuid,d date) returns void
+create function learnova_rewards.unlock(u uuid,d date,scored boolean default true) returns void
 language plpgsql set search_path='' as $$
 declare
-  counts jsonb:=learnova_rewards.metrics(u,learnova_rewards.streak(u,d));
+  counts jsonb:=learnova_rewards.metrics(u,learnova_rewards.streak(u,d),scored);
 begin
   with unlocked as (
     insert into public.xp_transactions(user_id,kind,reference_id,activity_date,xp_amount,occurred_at)
@@ -335,7 +343,7 @@ begin
   before_level:=(learnova_rewards.balance(e.user_id)->>'level')::int;
   if learnova_rewards.capture(e,zone,true) then
     perform learnova_rewards.check_goal(e.user_id,(e.stamp at time zone zone)::date,zone);
-    perform learnova_rewards.unlock(e.user_id,today);
+    perform learnova_rewards.unlock(e.user_id,today,e.kind in ('quiz','review'));
     perform learnova_rewards.level_notice(e.user_id,before_level);
   end if;
   return new;
