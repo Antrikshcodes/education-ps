@@ -317,4 +317,64 @@ begin
 end;
 $$;
 
+
+create function learnova_rewards.on_activity() returns trigger
+language plpgsql security definer set search_path='' as $$
+declare
+  e learnova_rewards.sources;
+  zone text;
+  today date;
+  before_level integer;
+begin
+  select * into e from learnova_rewards.sources
+    where user_id=new.user_id and kind=tg_argv[0] and id=new.id;
+  if not found or e.stamp>clock_timestamp() then return new; end if;
+  perform learnova_rewards.lock_account(e.user_id);
+  zone:=learnova_rewards.zone_for(e.user_id);
+  today:=(clock_timestamp() at time zone zone)::date;
+  before_level:=(learnova_rewards.balance(e.user_id)->>'level')::int;
+  if learnova_rewards.capture(e,zone,true) then
+    perform learnova_rewards.check_goal(e.user_id,(e.stamp at time zone zone)::date,zone);
+    perform learnova_rewards.unlock(e.user_id,today);
+    perform learnova_rewards.level_notice(e.user_id,before_level);
+  end if;
+  return new;
+end;
+$$;
+
+create trigger reward_session after insert or update of state on public.study_sessions
+  for each row when (new.state='finished') execute function learnova_rewards.on_activity('session');
+create trigger reward_task after insert or update of status on public.study_tasks
+  for each row when (new.status='completed') execute function learnova_rewards.on_activity('task');
+create trigger reward_quiz after insert or update of submitted_at on public.quiz_sessions
+  for each row when (new.submitted_at is not null) execute function learnova_rewards.on_activity('quiz');
+create trigger reward_review after insert on public.flashcard_reviews
+  for each row execute function learnova_rewards.on_activity('review');
+
+-- Credit retained, eligible history once. Historical queue boundaries and old
+-- targets cannot be established, so skip old deck and goal bonuses.
+do $$
+declare
+  e learnova_rewards.sources;
+  u uuid;
+  zone text;
+  today date;
+begin
+  for e in select * from learnova_rewards.sources where stamp<=now() order by user_id,stamp,id loop
+    if u is distinct from e.user_id then
+      u:=e.user_id;
+      zone:=learnova_rewards.zone_for(u);
+    end if;
+    perform learnova_rewards.capture(e,zone,false);
+  end loop;
+  for u in select distinct user_id from public.xp_transactions loop
+    zone:=learnova_rewards.zone_for(u);
+    today:=(now() at time zone zone)::date;
+    perform learnova_rewards.check_goal(u,today,zone);
+    perform learnova_rewards.unlock(u,today);
+  end loop;
+  update public.reward_notifications set claimed_at=now();
+end;
+$$;
+
 commit;
