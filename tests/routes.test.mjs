@@ -308,3 +308,23 @@ test("auth, workspace and API responses block framing, sniffing and referrer lea
     assert.equal(headers["x-powered-by"], undefined);
   }
 });
+
+test("account forms distinguish mail restrictions, throttling and service outages", async () => {
+  for (const [page, name, message] of [
+    ["/signup", "restricted", /approved addresses/],
+    ["/signup", "limited", /email delivery limit/],
+    ["/login", "offline", /couldn’t reach the account service/],
+  ]) {
+    const { html } = await request(page);
+    const result = await request(page, {
+      form: formFor(html, {
+        ...credentials,
+        name: "Test Reader",
+        email: name + "@example.invalid",
+      }),
+    });
+    assert.match(result.html, message);
+    assert.doesNotMatch(result.html, /private detail|Check your inbox<\/h1>/);
+    assert.doesNotMatch(result.cookie, /auth-token=/);
+  }
+});

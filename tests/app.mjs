@@ -172,10 +172,16 @@ export async function startApp({ claude, tutor, flashcards, planner, analytics, 
         assert.equal(body.data.full_name, "Test Reader");
         assert.equal(url.searchParams.get("redirect_to"), "http://localhost:3000/auth/callback");
         assert.ok(body.code_challenge);
+        if (body.email === "restricted@example.invalid")
+          return json({ error_code: "email_address_not_authorized", message: "private detail" }, 403);
+        if (body.email === "limited@example.invalid")
+          return json({ error_code: "over_email_send_rate_limit", message: "private detail" }, 429);
         return json(user);
       }
       case "/auth/v1/token": {
         const body = await req.json();
+        if (body.email === "offline@example.invalid")
+          return json({ message: "private detail" }, 503);
         if (url.searchParams.get("grant_type") === "pkce") {
           if (!body.code_verifier || body.auth_code !== "valid")
             return json({ message: "Invalid" }, 400);

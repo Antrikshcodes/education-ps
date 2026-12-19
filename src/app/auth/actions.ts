@@ -1,5 +1,6 @@
 "use server";
 
+import type { AuthError } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { destination, nameSchema } from "@/lib/auth";
@@ -10,6 +11,24 @@ const credentials = z.object({
   email: z.string().trim().max(254).pipe(z.email()),
   password: z.string().min(1).max(256),
 });
+
+// Do not pass provider messages, addresses or account existence to the browser.
+function accountError(error: AuthError, signup: boolean) {
+  if (error.code === "over_email_send_rate_limit")
+    return "The email delivery limit has been reached. Check your inbox before trying again later.";
+  if (error.status === 429) return "Too many attempts. Please wait before trying again.";
+  if (!error.status || error.status >= 500 || error.code === "request_timeout")
+    return "We couldn’t reach the account service. Check your connection and try again shortly.";
+  if (signup) {
+    if (error.code === "email_address_not_authorized")
+      return "This site can only send confirmation emails to approved addresses. Use an approved email or contact the site owner.";
+    if (error.code === "weak_password") return "Choose a stronger password and try again.";
+    if (error.code === "email_address_invalid") return "Check your email address and try again.";
+    if (error.code === "signup_disabled") return "New signups are temporarily closed.";
+    return "We couldn’t create the account. Check your details or try signing in.";
+  }
+  return "Sign-in failed. Check your email, password and email confirmation.";
+}
 
 export async function authenticate(
   _previous: { error?: string; sent?: boolean },
@@ -35,25 +54,11 @@ export async function authenticate(
         emailRedirectTo: origin + "/auth/callback",
       },
     });
-    if (error) {
-      return {
-        error:
-          error.status === 429
-            ? "Too many attempts. Please wait before trying again."
-            : "We couldn’t create the account. Check your details or try signing in.",
-      };
-    }
+    if (error) return { error: accountError(error, true) };
     if (!data.session) return { sent: true };
   } else {
     const { error } = await client.auth.signInWithPassword(input.data);
-    if (error) {
-      return {
-        error:
-          error.status === 429
-            ? "Too many attempts. Please wait before trying again."
-            : "Sign-in failed. Check your email, password and email confirmation.",
-      };
-    }
+    if (error) return { error: accountError(error, false) };
   }
   redirect(next);
 }
