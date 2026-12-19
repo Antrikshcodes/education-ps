@@ -52,6 +52,14 @@ export function documentService(records, user, issued, key) {
         (!item.user_id || item.user_id === user.id) &&
         (!params.has("id") || params.get("id") === "eq." + item.id) &&
         (!params.has("storage_path") || params.get("storage_path") === "eq." + item.storage_path) &&
+        (!params.has("progress") ||
+          params
+            .getAll("progress")
+            .every((expr) =>
+              expr.startsWith("gt.")
+                ? item.progress > Number(expr.slice(3))
+                : item.progress < Number(expr.slice(3)),
+            )) &&
         matchesStatus(item.status),
     );
     if (req.method === "DELETE") {

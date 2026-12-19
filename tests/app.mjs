@@ -60,9 +60,38 @@ export async function startApp({ claude, tutor, flashcards, planner, analytics, 
       assert.ok(issued.has(req.headers.get("authorization")));
       assert.equal(req.headers.get("apikey"), process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
     }
-    if (/^\/rest\/v1\/rpc\/(learning_rewards|claim_reward_notifications|set_learning_goal)$/.test(url.pathname)) {
+    if (
+      /^\/rest\/v1\/rpc\/(learning_rewards|claim_reward_notifications|set_learning_goal)$/.test(
+        url.pathname,
+      )
+    ) {
       if (rewards) return rewards(req, url.pathname.split("/").at(-1), user);
       return Response.json({ error: "No rewards fixture" }, { status: 503 });
+    }
+    if (url.pathname === "/rest/v1/rpc/search_documents") {
+      const { p_query } = await req.json();
+      return Response.json(
+        records.documents
+          .filter(
+            (row) =>
+              row.user_id === user.id &&
+              [row.title, row.original_filename].some((v) =>
+                v?.toLowerCase().includes(p_query.toLowerCase()),
+              ),
+          )
+          .slice(0, 8)
+          .map(({ id, title, status }) => ({ id, title, status })),
+      );
+    }
+    if (url.pathname === "/rest/v1/rpc/mark_pdf_read") {
+      const { p_document, p_page } = await req.json();
+      const pdf = records.documents.find(
+        (row) => row.user_id === user.id && row.id === p_document && row.status === "ready",
+      );
+      if (!pdf || p_page > pdf.page_count) return Response.json(null);
+      pdf.progress = Math.max(1, Math.floor((100 * p_page) / pdf.page_count));
+      pdf.reading_page = Math.min(p_page + 1, pdf.page_count);
+      return Response.json(pdf.progress);
     }
     if (url.pathname === "/rest/v1/rpc/learning_analytics") {
       const { p_range } = await req.json();

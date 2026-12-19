@@ -184,3 +184,44 @@ test("a failed processing transition retains a removable private entry", async (
     faults.start = false;
   }
 });
+test("private PDF search, explicit reading completion and dashboard resume", async () => {
+  const { id } = result(await upload(pdf, { "x-pdf-name": "Workshop.pdf" }));
+  const foreign = crypto.randomUUID();
+  records.documents.push({
+    id: foreign,
+    user_id: crypto.randomUUID(),
+    title: "Workshop hidden",
+    status: "ready",
+    page_count: 2,
+  });
+  const query = (target, body, session = cookie, site = origin) =>
+    request("/api/documents/" + target, {
+      method: target === "search" ? "POST" : "PATCH",
+      cookie: session,
+      body: Buffer.from(JSON.stringify(body)),
+      extra: { origin: site, "content-type": "application/json" },
+    });
+  for (const [target, body] of [
+    ["search", { query: "Workshop" }],
+    [id, { page: 1 }],
+  ]) {
+    assert.equal((await query(target, body, "")).status, 401);
+    assert.equal((await query(target, body, cookie, "https://outside.invalid")).status, 403);
+    assert.equal((await query(target, { ...body, user_id: foreign })).status, 400);
+  }
+  const hits = await query("search", { query: "workshop" });
+  assert.deepEqual(JSON.parse(hits.html), {
+    documents: [{ id, title: "Workshop", status: "ready" }],
+  });
+  assert.match(hits.headers["cache-control"], /no-store/);
+  assert.equal((await query(foreign, { page: 1 })).status, 404);
+  assert.equal((await query(id, { page: 3 })).status, 404);
+  assert.equal((await query(id, { page: 0 })).status, 400);
+  const detail = await request("/library/" + id, { cookie });
+  assert.match(detail.html, /Mark read through page/);
+  assert.equal(JSON.parse((await query(id, { page: 1 })).html).progress, 50);
+  assert.ok((await request("/dashboard", { cookie })).html.includes("/library/" + id + "?page=2"));
+  assert.equal(JSON.parse((await query(id, { page: 2 })).html).progress, 100);
+  assert.ok(!(await request("/dashboard", { cookie })).html.includes("/library/" + id + "?page=2"));
+  assert.equal((await remove(id)).status, 204);
+});
