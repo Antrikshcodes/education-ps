@@ -496,7 +496,25 @@ The shadcn/ui configuration uses the New York style, CSS variables and Lucide Re
 
 Only the public Supabase URL and publishable or anon key may be passed to the browser. Treat the Supabase secret or service role key and Anthropic key as server secrets. Never give them a `NEXT_PUBLIC_` prefix, put them in Next.js config, log them, or return them in props or responses. Use the `server-only` boundary in `src/lib/env.server.ts`. ESLint restricts direct environment access elsewhere in the app.
 
-Vercel is the intended deployment target. Use this repository as the project root and the Next.js preset with `npm run build`. Configure credentials separately per environment. No deployment or cloud provisioning is part of this phase.
+### Prepare a Vercel preview
+
+1. Use a dedicated Supabase staging project and a stable HTTPS preview hostname. Follow [Connect a Supabase project](#connect-a-supabase-project) in this document. Back up existing data before upgrades. Verify migration history against all 15 files in `supabase/migrations`, including `20261219001400_library_reading.sql`. Keep RLS enabled, expose the public schema to the Data API and keep private helper schemas unexposed.
+2. Verify that `learnova-documents` is private, PDF-only and allows 20 MiB. Inspect policies on `storage.objects` for broad grants from earlier projects. Only the owner may read a managed PDF. Browser clients must have no direct insert, overwrite or delete permission on this bucket. Keep the privileged writer on the server.
+3. In Vercel, connect [Antrikshcodes/education-ps](https://github.com/Antrikshcodes/education-ps) with the repository root `./`, Next.js preset, Node 24, `npm ci` with optional dependencies, `npm run build` and the default Next.js output directory. Select `main` as the production branch. Avoid automatic production releases until authorized. Use a preview branch or separate staging project to verify the candidate commit.
+4. Set the variables from the [configuration table](#connect-a-supabase-project) in the Preview environment. Use `SITE_URL` equal to the preview origin, without a path. Configure the same origin as the staging Supabase Auth Site URL and allow the exact `/auth/callback` URL there. Use matching public and private Supabase keys, a private Anthropic key and an accessible structured-output model. Redeploy after configuration changes. Random preview aliases will fail same-origin writes when they differ from `SITE_URL`.
+5. Check Node function durations against the route budgets, including 180 seconds for uploads. The default [Vercel request limit](https://vercel.com/docs/functions/limitations) is 4.5 MB. To support Learnova’s full 20 MiB raw PDF upload on Vercel, enable Fluid compute and Performance memory (4 GB, Pro or Enterprise) and set the platform flag `VERCEL_SUPPORT_LARGE_REQUEST_BODY=1` for the target environment, then redeploy. This is a hosting option for the larger-body beta, separate from the application variables. A higher Storage limit alone cannot prevent a gateway 413. If unavailable, choose a Node host with adequate request capacity before promising 20 MiB uploads.
+6. Run the local checks in [Verification](#verification) against the release commit and use the checklist below on the preview. Verify the hosted native PDF worker separately from the local build trace. Review logs without collecting PDF text, questions, answers, tokens, signed URLs or credentials.
+
+### Release checklist
+
+- [ ] Confirm the exact release commit, a current backup and the last known healthy deployment for rollback. Review outstanding migrations and grant changes before applying them.
+- [ ] Verify email/password signup, confirmation, login, protected return paths, refreshed sessions, password reset, profile updates and logout with two separate test accounts.
+- [ ] Exercise the hosted upload path with small, near-limit, over-limit, scanned and damaged PDFs. Verify extraction, search, exact resume after reload, short-lived download and confirmed deletion of both row and object. Test account isolation in the UI and through the Data API.
+- [ ] Check four note styles, regeneration and saved versions. Reopen a tutor conversation and compare citations with source pages. Submit a quiz, check answer privacy and review results. Rate a due card and confirm the new review time. Check AI failure and quota messages.
+- [ ] Verify plan edits, calendar views, a completed timer, analytics, goals, timezones, XP and one-time notifications. Confirm a repeated submission cannot duplicate credit.
+- [ ] Test keyboard focus, screen reader labels, mobile drawer and dialogs, reduced motion, chart and table navigation and overflow in real browsers at 360–430, 768, 1280 and 1440+ px. Check the network panel for accidental private data or privileged credentials.
+- [ ] Only after release authorization, configure the separate Production variables, canonical HTTPS origin, exact Auth redirect, database, bucket and function limits. Deploy the approved commit from `main` with production settings and verify the resulting domain and commit.
+- [ ] Repeat the account, upload, AI and reward smoke tests on the production domain with dedicated test data. Remove the test PDFs through the app, review failures and revert the application deployment if checks fail. Keep database changes coordinated with the compatible application version.
 
 ## Roadmap
 
@@ -511,7 +529,6 @@ Vercel is the intended deployment target. Use this repository as the project roo
 9. **Smart study planner** — Personal calendars, task management, AI drafts, daily progress, rescheduling and timers.
 10. **Learning analytics** — Private time filters, activity charts, quiz performance, topic mastery, study goals and deterministic insights.
 11. **Learning motivation** — Personal XP, levels, streaks, achievements, goals and notifications.
-
 12. **Integration and deployment preparation** — Private search, reading resume, bounded requests, accessible loading and error states, responsive calendar, chart controls, image sizing, deferred notes viewer, regression tests and release checklist.
 
 **Pending release work** — Hosted and browser verification, then a separately authorized deployment.
