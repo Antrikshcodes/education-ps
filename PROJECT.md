@@ -55,6 +55,20 @@ npm run dev
 
 Open [the local application](http://localhost:3000). The landing page and automated tests work without credentials. Missing configuration shows a setup notice on the account pages and keeps the workspace closed. Both development and production use the Next.js Webpack option so builds also work where Turbopack cannot open its internal listener.
 
+### Run on a Mac
+
+After configuring the project, double-click **Start Learnova.command** in Finder or run the following from the repository root in Terminal.
+
+```sh
+./Start\ Learnova.command
+```
+
+Keep Terminal open while studying. Open [Learnova](http://localhost:3000/login) after Next.js reports that it is ready. Use Control+C in that window to stop the server. Restart after editing `.env.local`. This launcher uses the local production build on the loopback interface, without a development file watcher. It rebuilds when app sources change. After updating dependencies, run `npm ci` and `npm run build` before restarting.
+
+If the app loads until the first sign-in attempt, check that the server is still running and has network access to the configured Supabase host. A managed command session may stop when its network rules change. Running from your own Terminal keeps the app independent of that session. A working login form alone does not verify backend connectivity.
+
+Use a Supabase organization member address for testing with the default mail service. To deliver signup and password reset emails to other students, configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp). Keep email verification enabled. Claude generation needs both Anthropic settings listed below.
+
 ### Connect a Supabase project
 
 1. Choose a Supabase project. Enable email and password sign-in in Authentication. Enable email confirmation for verified addresses.
