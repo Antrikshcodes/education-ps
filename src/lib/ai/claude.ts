@@ -22,7 +22,7 @@ export function claudeClient() {
   const model = serverEnv.anthropicModel;
   if (!apiKey || !model)
     throw new GenerationError(
-      "Set ANTHROPIC_API_KEY and ANTHROPIC_MODEL on the server and restart Learnova.",
+      "AI generation is unavailable. Please try again later or contact support.",
       503,
     );
 
@@ -49,7 +49,7 @@ export function claudeError(error: unknown, signal: AbortSignal) {
       return new GenerationError("Claude is busy. Please retry in a few minutes.", 429);
     if ([400, 401, 403, 404].includes(error.status ?? 0))
       return new GenerationError(
-        "Claude could not accept this request. Check the server key, model and structured output support.",
+        "AI generation is unavailable. Try again later or contact support.",
         503,
       );
   }

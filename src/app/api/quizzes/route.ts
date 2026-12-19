@@ -45,13 +45,13 @@ export async function POST(request: Request) {
         return problem("Choose a ready PDF with readable text.", 409);
       if (!claudeConfigured())
         return problem(
-          "Set ANTHROPIC_API_KEY and ANTHROPIC_MODEL on the server to generate quizzes.",
+          "AI generation is unavailable. Please try again later or contact support.",
           503,
         );
       const writer = documentWriter();
       if (!writer) return problem("Quiz storage is not configured.", 503);
       const quota = await client.rpc("claim_quiz_generation");
-      if (quota.error) return problem("Couldn’t check usage. Check the quiz migration.", 503);
+      if (quota.error) return problem("Couldn’t check usage. Please refresh and try again.", 503);
       if (quota.data !== true)
         return problem("You can generate five quizzes per 10 minutes. Try again later.", 429);
       const items = await generateQuiz(

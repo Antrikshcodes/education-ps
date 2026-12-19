@@ -4,7 +4,7 @@ import { notices, rewardCommand, rewardSchema } from "@/lib/rewards/schema";
 import { loadRewards } from "@/lib/rewards/server";
 
 const unavailable = () =>
-  problem("Learning progress is unavailable. Refresh or check the rewards migration.", 502);
+  problem("Learning progress is unavailable. Please refresh and try again.", 502);
 const respond = (value: unknown) => Response.json(value, { headers: privateHeaders });
 export async function GET(request: Request) {
   const access = await authorize(request);

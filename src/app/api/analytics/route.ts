@@ -9,6 +9,6 @@ export async function GET(request: Request) {
   if (!selected.success || params.size > 1 || (params.size && !params.has("range")))
     return problem("Use one analytics range of 7, 30, 90 or all.", 400);
   const data = await report(access.client, selected.data);
-  if (!data) return problem("Couldn’t load analytics. Check the migration and refresh.", 502);
+  if (!data) return problem("Couldn’t load analytics. Please refresh and try again.", 502);
   return Response.json(data, { headers: privateHeaders });
 }

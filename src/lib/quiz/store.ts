@@ -23,8 +23,7 @@ type Stored = Summary & {
   answers: Selections;
 };
 type Writer = NonNullable<ReturnType<typeof documentWriter>>;
-const failed = () =>
-  problem("Couldn’t access this quiz. Check the quiz migration and try again.", 502);
+const failed = () => problem("Couldn’t access this quiz. Please refresh and try again.", 502);
 const conflict = () =>
   problem("This attempt has changed or was already submitted. Reload it before continuing.", 409);
 

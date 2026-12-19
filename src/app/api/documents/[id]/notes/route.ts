@@ -74,7 +74,7 @@ export async function GET(request: Request, context: Context) {
     .order("created_at", { ascending: false })
     .order("id")
     .range(offset.data, offset.data + 10);
-  if (error) return problem("Couldn’t load saved notes. Check the study notes migration.", 502);
+  if (error) return problem("Couldn’t load saved notes. Please refresh and try again.", 502);
   return json({ versions: data.slice(0, 10), more: data.length > 10 });
 }
 
@@ -110,12 +110,12 @@ export async function POST(request: Request, context: Context) {
     }
     if (!claudeConfigured())
       return problem(
-        "Set ANTHROPIC_API_KEY and ANTHROPIC_MODEL on the server and restart Learnova.",
+        "AI generation is unavailable. Please try again later or contact support.",
         503,
       );
     const parts = partition(pages);
     const { data: allowed, error } = await client.rpc("claim_notes_generation");
-    if (error) return problem("Couldn’t check usage. Check the study notes migration.", 503);
+    if (error) return problem("Couldn’t check usage. Please refresh and try again.", 503);
     if (allowed !== true)
       return problem("You can generate five sets per 10 minutes. Try again later.", 429);
     const notes = await generate(title, style, parts, request.signal);

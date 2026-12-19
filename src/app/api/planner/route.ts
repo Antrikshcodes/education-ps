@@ -9,8 +9,7 @@ import { generate } from "@/lib/planner/generate";
 
 export const maxDuration = 120;
 const json = (value: unknown) => Response.json(value, { headers: privateHeaders });
-const unavailable = () =>
-  problem("Couldn’t load the planner. Check the migrations and refresh.", 502);
+const unavailable = () => problem("Couldn’t load the planner. Please refresh and try again.", 502);
 
 export async function GET(request: Request) {
   const access = await authorize(request);

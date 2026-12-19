@@ -9,7 +9,7 @@ import { overview, proof, queue, savePreview } from "@/lib/flashcards/store";
 export const maxDuration = 180;
 const json = (value: unknown) =>
   value instanceof Response ? value : Response.json(value, { headers: privateHeaders });
-const failure = () => problem("Couldn’t load flashcards. Check the migrations and try again.", 502);
+const failure = () => problem("Couldn’t load flashcards. Please refresh and try again.", 502);
 
 export async function GET(request: Request) {
   const access = await authorize(request);
@@ -88,7 +88,7 @@ export async function POST(request: Request) {
       return json(await savePreview(owner, body.preview, body.proof, body.title));
     if (!claudeConfigured())
       return problem(
-        "Set ANTHROPIC_API_KEY and ANTHROPIC_MODEL on the server to generate cards.",
+        "AI generation is unavailable. Please try again later or contact support.",
         503,
       );
     if (!documentWriter()) return problem("Deck storage is not configured.", 503);

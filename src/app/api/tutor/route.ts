@@ -64,13 +64,10 @@ export async function POST(request: Request) {
   if ((chat.messages.at(-1)?.id ?? null) !== previous)
     return problem("This chat has changed. Reopen it to read the latest messages.", 409);
   if (!claudeConfigured())
-    return problem(
-      "Set ANTHROPIC_API_KEY and ANTHROPIC_MODEL on the server and restart Learnova.",
-      503,
-    );
+    return problem("AI generation is unavailable. Please try again later or contact support.", 503);
   const { client } = access;
   const quota = await client.rpc("claim_tutor_question");
-  if (quota.error) return problem("Couldn’t check tutor usage. Check the Phase 6 migration.", 503);
+  if (quota.error) return problem("Couldn’t check tutor usage. Please refresh and try again.", 503);
   if (quota.data !== true)
     return problem("You can ask 20 questions per 10 minutes. Please try later.", 429);
   const history = chat.messages.map(({ role, content }) => ({

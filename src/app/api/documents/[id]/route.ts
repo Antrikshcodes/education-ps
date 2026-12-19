@@ -54,7 +54,7 @@ export async function DELETE(request: Request, context: Context) {
     return problem("This upload is still in progress. Try again in a few minutes.", 409);
   }
   const writer = documentWriter();
-  if (!writer) return problem("Deletion is awaiting server setup.", 503);
+  if (!writer) return problem("Deletion is unavailable. Please try again later.", 503);
   // Delete the exact private object first. A failed DB delete leaves a visible
   // entry whose deletion can be retried (Storage remove tolerates absent files).
   const removed = await writer.storage.from(bucket).remove([path]);

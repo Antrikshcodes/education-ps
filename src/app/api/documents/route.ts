@@ -73,7 +73,7 @@ export async function POST(request: Request) {
   const access = await authorize(request);
   if (access instanceof Response) return access;
   const writer = documentWriter();
-  if (!writer) return problem("Private uploads are awaiting server setup.", 503);
+  if (!writer) return problem("Uploads are unavailable. Please try again later.", 503);
   const release = reserveUpload();
   if (!release) return problem("Other PDFs are processing. Try again shortly.", 429);
   try {
@@ -96,8 +96,7 @@ export async function POST(request: Request) {
       storage_path: path,
       status: "pending",
     });
-    if (error)
-      return problem("Couldn’t create the document. Check the database setup and retry.", 502);
+    if (error) return problem("Couldn’t create the document. Please refresh and try again.", 502);
 
     const uploaded = await storage.upload(path, bytes, {
       contentType: PDF_TYPE,

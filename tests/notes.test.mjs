@@ -174,7 +174,8 @@ test("save, regenerate and reopen independent versions, including when generatio
     });
     const result = await post(generate);
     assert.equal(result.status, 503);
-    assert.match(result.html, /ANTHROPIC_API_KEY/);
+    assert.match(result.html, /AI generation is unavailable/);
+    assert.doesNotMatch(result.html, /ANTHROPIC_API_KEY|ANTHROPIC_MODEL/);
   } finally {
     process.env.ANTHROPIC_API_KEY = key;
   }

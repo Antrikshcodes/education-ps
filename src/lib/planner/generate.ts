@@ -21,13 +21,13 @@ export async function generate(
 ) {
   if (!claudeConfigured())
     throw new GenerationError(
-      "Set ANTHROPIC_API_KEY and ANTHROPIC_MODEL on the server to generate a schedule.",
+      "AI generation is unavailable. Please try again later or contact support.",
       503,
     );
   const { data: signals, error } = await client.rpc("planner_context", { p_plan: plan.id });
   if (error || !signals)
     throw new GenerationError(
-      "Couldn’t read learning progress. Check the planner migrations.",
+      "Couldn’t read learning progress. Please refresh and try again.",
       502,
     );
   const context: Context = signals;
