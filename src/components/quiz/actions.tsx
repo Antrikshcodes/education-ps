@@ -1,19 +1,12 @@
 "use client";
+import { requestJSON } from "@/lib/request";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export async function postQuiz<T>(body: unknown): Promise<T> {
-  const response = await fetch("/api/quizzes", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await response.json().catch(() => null);
-  if (!data || !response.ok)
-    throw new Error(data?.error || "Couldn’t confirm the request. Check your quiz history.");
-  return data;
+  return requestJSON<T>("/api/quizzes", body, { timeout: 190000 });
 }
 
 export function useQuizAction() {

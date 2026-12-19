@@ -1,4 +1,5 @@
 "use client";
+import { requestJSON } from "@/lib/request";
 import { activitySaved } from "@/lib/rewards/client";
 import { useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -87,13 +88,11 @@ export function usePlanner(initial: Snapshot) {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/planner", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...action, revision: data.revision }),
-      });
-      const value = await response.json();
-      if (!response.ok) throw new Error(value?.error || "Refresh and try again.");
+      const value = await requestJSON<T>(
+        "/api/planner",
+        { ...action, revision: data.revision },
+        { timeout: action.action === "generate" ? 130000 : 45000 },
+      );
       success(value);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Refresh to confirm the result.");

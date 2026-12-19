@@ -1,4 +1,5 @@
 "use client";
+import { requestJSON } from "@/lib/request";
 
 import { useEffect, useState } from "react";
 import { BookOpen, Check, LoaderCircle, RotateCw, Save, Sparkles } from "lucide-react";
@@ -10,22 +11,6 @@ import { NotesViewer } from "./viewer";
 
 type HistoryPage = { versions: Version[]; more: boolean };
 type Activity = "Generating notes" | "Saving notes" | "Opening notes" | "Loading versions";
-async function api<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(
-    path,
-    body
-      ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }
-      : { cache: "no-store" },
-  );
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data) throw new Error(data?.error || "Couldn’t load notes. Please retry.");
-  return data;
-}
-
 function GenerationTime() {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
@@ -56,7 +41,7 @@ export function NotesWorkspace({ id, configured }: { id: string; configured: boo
 
   useEffect(() => {
     let current = true;
-    api<HistoryPage>(path)
+    requestJSON<HistoryPage>(path)
       .then((result) => {
         if (current) setHistory(result);
       })
@@ -94,7 +79,11 @@ export function NotesWorkspace({ id, configured }: { id: string; configured: boo
 
   function generate() {
     void run("Generating notes", async () => {
-      const next = await api<Draft>(path, { action: "generate", style });
+      const next = await requestJSON<Draft>(
+        path,
+        { action: "generate", style },
+        { timeout: 190000 },
+      );
       setDraft(next);
       setSaved(null);
       setNotice("Draft ready. Save it to reopen it later.");
@@ -103,7 +92,10 @@ export function NotesWorkspace({ id, configured }: { id: string; configured: boo
   function save() {
     if (!draft || saved) return;
     void run("Saving notes", async () => {
-      const { version } = await api<{ version: Version }>(path, { action: "save", ...draft });
+      const { version } = await requestJSON<{ version: Version }>(path, {
+        action: "save",
+        ...draft,
+      });
       setHistory((prev) => ({ ...prev, versions: [version, ...prev.versions] }));
       setSaved(version.id);
       setNotice("Saved to this document.");
@@ -111,7 +103,7 @@ export function NotesWorkspace({ id, configured }: { id: string; configured: boo
   }
   function open(note: string) {
     void run("Opening notes", async () => {
-      const next = await api<Draft>(path + "?note=" + note);
+      const next = await requestJSON<Draft>(path + "?note=" + note);
       setSaved(note);
       setDraft(next);
       setStyle(next.style);
@@ -119,7 +111,7 @@ export function NotesWorkspace({ id, configured }: { id: string; configured: boo
   }
   function loadMore() {
     void run("Loading versions", async () => {
-      const next = await api<HistoryPage>(path + "?offset=" + history.versions.length);
+      const next = await requestJSON<HistoryPage>(path + "?offset=" + history.versions.length);
       setHistory({ versions: [...history.versions, ...next.versions], more: next.more });
       setHistoryError(false);
     });
