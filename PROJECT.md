@@ -4,9 +4,9 @@ Learnova aims to help students turn their own course materials into a study rout
 
 ## Phase 12 scope
 
-**Release status** — Implementation and local integration checks cover Phases 1–12. Hosted email, Supabase policies and Storage, live Claude output, browser layout and the deployment upload limit still need verification. No production deployment is part of this phase.
+**Release status** — Implementation and local integration checks cover Phases 1–12. The Gemini deployment is an adult-only demo for non-sensitive learning material. Verify email delivery, end-to-end model output and upload limits in each deployment.
 
-The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. Students can generate, save and reopen Claude study notes for their own processed PDFs. Students can also ask a document-grounded tutor questions and resume saved conversations. Students can generate quizzes, save drafts, submit for objective scoring and review source evidence. Students can also generate flashcard decks from PDFs, review due cards and track mastery. Personal plans connect subjects, deadlines, scheduled work and timed study sessions. Analytics combines timed activity, quiz results, flashcard reviews and planner goals into a private report. Students earn XP for verified activity, track streaks, choose daily goals and unlock personal achievements.
+The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. Students can generate, save and reopen Gemini study notes for their own processed PDFs. Students can also ask a document-grounded tutor questions and resume saved conversations. Students can generate quizzes, save drafts, submit for objective scoring and review source evidence. Students can also generate flashcard decks from PDFs, review due cards and track mastery. Personal plans connect subjects, deadlines, scheduled work and timed study sessions. Analytics combines timed activity, quiz results, flashcard reviews and planner goals into a private report. Students earn XP for verified activity, track streaks, choose daily goals and unlock personal achievements.
 
 | Route | Current behavior |
 | --- | --- |
@@ -67,7 +67,7 @@ Keep Terminal open while studying. Open [Learnova](http://localhost:3000/login) 
 
 If the app loads until the first sign-in attempt, check that the server is still running and has network access to the configured Supabase host. A managed command session may stop when its network rules change. Running from your own Terminal keeps the app independent of that session. A working login form alone does not verify backend connectivity.
 
-Use a Supabase organization member address for testing with the default mail service. To deliver signup and password reset emails to other students, configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp). Keep email verification enabled. Claude generation needs both Anthropic settings listed below.
+Use a Supabase organization member address for testing with the default mail service. To deliver signup and password reset emails to other students, configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp). Keep email verification enabled. Gemini generation needs both Gemini settings listed below.
 
 ### Connect a Supabase project
 
@@ -99,8 +99,18 @@ Use a Supabase organization member address for testing with the default mail ser
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Legacy alternative to the publishable key. Leave empty on new projects. |
 | `SITE_URL` | Trusted app origin for email links and cookie security. Use `http://localhost:3000` locally and an HTTPS origin in production. Required outside development. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Required server-only secret for PDF creation, extraction writes, deletion, private quiz operations, flashcard preview signing, deck saves and planner changes. Use a Supabase secret key or a legacy service_role key from the same project. Store it only in the server environment or ignored .env.local. Never paste secrets into chat or commit them. |
-| `ANTHROPIC_API_KEY` | Private Anthropic API key for study notes, tutoring, quizzes, flashcards and schedule generation. Server only. |
-| `ANTHROPIC_MODEL` | Model ID for Claude structured output. Set on the server alongside the key. |
+| `GEMINI_API_KEY` | Private Gemini API key for study notes, tutoring, quizzes, flashcards and schedule generation. Server only. |
+| `GEMINI_MODEL` | Model ID for Gemini structured output. Set on the server alongside the key. |
+
+### Gemini demo setup
+
+Use `GEMINI_API_KEY` and `GEMINI_MODEL=gemini-3.1-flash-lite` in the ignored local configuration and in the host’s server environment. Replace any legacy AI provider placeholders when copying the template. Keep the key in a production secret and redeploy after changes. Existing documents, notes, chats, quizzes, decks and plans need no database migration.
+
+Limit the demo to adults using non-sensitive material. Each AI workspace asks for confirmation before generation. The five generation handlers require `adultDemo: true` alongside the normal request fields before spending quota. This is self-attestation. It does not verify age or scan for sensitive data. Google may use submitted material and outputs to improve its products on unpaid services. Review the [Gemini API terms](https://ai.google.dev/gemini-api/terms) before changing the audience or data policy.
+
+The server uses `@google/genai` for structured JSON and streaming. Only a completed response with a normal stop is eligible for use. Zod and per-feature grounding checks validate the output. The tutor can display verified paragraphs while streaming and only saves the completed reply. API errors omit provider diagnostics. The SDK makes one attempt per call, with at most one application-level repair for malformed structured output across a generation job. Safety blocks and rate limits do not trigger repairs.
+
+For a live check, sign in with a demo account and upload a synthetic text PDF. Confirm each AI tool shows the disclosure. Generate notes and reopen a saved version, check a tutor citation, open a generated quiz, inspect a flashcard preview and request a schedule for a plan with free slots. These checks consume model quota. The automated tests use simulated responses.
 
 ### Authentication and sessions
 
@@ -159,13 +169,13 @@ In the text reader, mark the current page as read. PATCH `/api/documents/[id]` t
 
 ### Study notes
 
-1. Apply the fourth migration, install the locked dependencies with `npm ci` and set both Anthropic variables in the server environment. Choose a Claude model available to your account that supports [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) and at least 6,500 output tokens. Restart Next.js or redeploy. Without either setting, generation stays disabled and existing saved versions can still be opened.
-2. In **My Library**, open a ready PDF, select **Study notes** and choose Concise, Detailed, Exam preparation or Beginner-friendly. Select **Generate notes**. This sends the document title and extracted text to Anthropic for processing. Use materials you have permission to share with the provider. Uploading or opening the PDF alone makes no AI request.
+1. Apply the fourth migration, install the locked dependencies with `npm ci` and set both Gemini variables in the server environment. Choose a Gemini model available to your account that supports [structured outputs](https://ai.google.dev/gemini-api/docs/structured-output) and at least 6,500 output tokens. Restart Next.js or redeploy. Without either setting, generation stays disabled and existing saved versions can still be opened.
+2. In **My Library**, open a ready PDF, select **Study notes** and choose Concise, Detailed, Exam preparation or Beginner-friendly. Select **Generate notes**. This sends the document title and extracted text to Gemini for processing. Use materials you have permission to share with the provider. Uploading or opening the PDF alone makes no AI request.
 3. Review the guide and open the linked PDF pages to check its claims. **Save notes** creates a new version. **Regenerate notes** produces a fresh draft with the chosen style. Saved versions remain available in the dropdown. Unsaved drafts live in the tab and are lost on navigation or refresh. Deleting the PDF also deletes its saved notes.
 
 The notes endpoint uses the verified session and owner filters for every document and version query. RLS and the existing composite foreign key bind notes to an owned document. GET lists ten versions at a time or opens one with `?note=<uuid>`. POST requires the trusted origin and a JSON body of at most 128 KiB. The generate action takes a style and loads the source on the server. The save action checks the guide and quotations against that source again. The notes endpoint uses no service role credentials.
 
-The official Anthropic SDK requests structured JSON. Prompts treat PDF contents as untrusted data. Each topic needs a quote from its numbered page, matched after whitespace normalization. Zod checks the structure, and the server rejects duplicate topic titles and exam guides missing either question type. A single retry across the whole job handles invalid output. The reader uses restricted Markdown without HTML, links or images from the model. Matching quotes cannot prove that every interpretation is accurate. Written practice questions are suggestions, never exam predictions.
+The official Google Gen AI SDK requests structured JSON. Prompts treat PDF contents as untrusted data. Each topic needs a quote from its numbered page, matched after whitespace normalization. Zod checks the structure, and the server rejects duplicate topic titles and exam guides missing either question type. A single retry across the whole job handles invalid output. The reader uses restricted Markdown without HTML, links or images from the model. Matching quotes cannot prove that every interpretation is accurate. Written practice questions are suggestions, never exam predictions.
 
 - Up to 24,000 characters go into one source request. Larger PDFs use at most eight parts with two concurrent requests. Each part produces a checked digest of up to ten points. A final call combines the ordered evidence. Upload shorter chapters above roughly 192,000 characters. Summarizing long texts can omit details.
 - Output budgets are 1,800 tokens per digest and 3,000 for concise or 6,500 for other guides. The SDK timeout is 75 seconds per call with a 165-second overall generation deadline. Use a host allowing 180-second routes.
@@ -177,7 +187,7 @@ For live verification, use a small non-sensitive PDF and a longer chapter. Check
 
 Phase 6 replaces the tutor preview with a private workspace. After applying the fifth migration, use **Ask AI Tutor** on a ready PDF or choose a PDF at `/ai-tutor`. Pick a starter or type a question. Enter submits and Shift+Enter inserts a line break. Ask follow-ups for a simpler explanation, a worked example from the material, a step-by-step explanation or exam revision. Expand the source excerpts to check the answer in the page reader.
 
-**New session** starts with a blank conversation. After a complete reply, the first 80 characters of the question become the session title. History is grouped by the selected PDF and collapses on small screens. Open any previous session to resume. **Stop** cancels the browser request and signals the server to abort Claude. The composer retains failed questions for editing or retry. If the connection fails around the final database commit, check history before retrying. Deleting the PDF removes its conversations.
+**New session** starts with a blank conversation. After a complete reply, the first 80 characters of the question become the session title. History is grouped by the selected PDF and collapses on small screens. Open any previous session to resume. **Stop** cancels the browser request and signals the server to abort Gemini. The composer retains failed questions for editing or retry. If the connection fails around the final database commit, check history before retrying. Deleting the PDF removes its conversations.
 
 #### API and persistence
 
@@ -190,27 +200,27 @@ Phase 6 replaces the tutor preview with a private workspace. After applying the 
 #### Retrieval, streaming and limits
 
 1. Split the private extracted text at the PDF worker’s page separators, retaining the original indexes of nonempty pages. Normalize whitespace and create overlapping 1,750-character passages with a 200-character overlap. Rank matches using term rarity and capped frequency. Explicit page requests receive priority. Short follow-ups draw lower-weight terms from up to four recent messages. Include neighbors when possible. Broad questions without matches sample across the reading.
-2. The server sends the title, up to eight passages, the current question and up to six messages of 700 characters each to Anthropic. Use PDFs you have permission to share. The tutor uses the same server settings and SDK as notes. Each answer is limited to 2,400 output tokens and an 80-second generation deadline. The route declares a 100-second duration. Streaming requires a host that forwards chunks without buffering.
-3. The system prompt treats the PDF, title and history as untrusted. Claude produces structured paragraphs with passage IDs and supporting quotes. The server checks the passage and exact quote before forwarding a paragraph, validates the complete JSON with Zod and requires a normal stream end before saving. It derives page links from the extraction metadata and shows excerpts alone if the page count is unavailable or inconsistent. Saved citations are checked again on retrieval. Restricted Markdown excludes model-supplied HTML, images and links.
+2. The server sends the title, up to eight passages, the current question and up to six messages of 700 characters each to Gemini. Use PDFs you have permission to share. The tutor uses the same server settings and SDK as notes. Each answer is limited to 2,400 output tokens and an 80-second generation deadline. The route declares a 100-second duration. Streaming requires a host that forwards chunks without buffering.
+3. The system prompt treats the PDF, title and history as untrusted. Gemini produces structured paragraphs with passage IDs and supporting quotes. The server checks the passage and exact quote before forwarding a paragraph, validates the complete JSON with Zod and requires a normal stream end before saving. It derives page links from the extraction metadata and shows excerpts alone if the page count is unavailable or inconsistent. Saved citations are checked again on retrieval. Restricted Markdown excludes model-supplied HTML, images and links.
 4. If the passages are insufficient, the tutor explicitly says so and provides no invented citations. Retrieval scans the extracted text per turn. Keyword ranking can miss synonyms, formulas or information spread across pages. Overview prompts sample long documents. Verified quotes establish that the words exist in the PDF but cannot guarantee a correct interpretation. Only extracted text is searchable. No OCR, embeddings or vector store are used.
 
-For live testing, configure the same Claude model as notes and check that the hosting environment supports streaming. With a non-sensitive PDF, ask a specific question, expand its sources, send a follow-up, start another session, sign back in and reopen both conversations. Stop a response and check for partial messages. Verify that a second account cannot open either the PDF or chat. Check the history panel and composer on a narrow screen.
+For live testing, configure the same Gemini model as notes and check that the hosting environment supports streaming. With a non-sensitive PDF, ask a specific question, expand its sources, send a follow-up, start another session, sign back in and reopen both conversations. Stop a response and check for partial messages. Verify that a second account cannot open either the PDF or chat. Check the history panel and composer on a narrow screen.
 
 ### PDF quizzes and assessment
 
-Phase 7 adds document-based practice. Apply the sixth migration and use the existing server credentials. Configure the Supabase service role key for private assessment storage and the Anthropic key and structured-output model for generation. No new dependencies or environment variables are required. Restart Next.js or redeploy after changing server settings.
+Phase 7 adds document-based practice. Apply the sixth migration and use the existing server credentials. Configure the Supabase service role key for private assessment storage and the Gemini key and structured-output model for generation. No new dependencies or environment variables are required. Restart Next.js or redeploy after changing server settings.
 
 1. Choose **Create quiz** in a ready PDF or open **Quizzes**. Pick 5, 10, 15 or 20 questions, a difficulty, a format and a focus. Available formats are multiple choice, true or false and mixed. Choose full document, important concepts, exam preparation or a topic typed from the material. Optional question and option shuffles are independent.
 2. **Generate quiz** saves a new attempt. Use the question navigator to skip or revisit questions. In standard mode, change or clear answers before submitting. **Save and exit** persists a draft. Leaving without saving loses local changes. With immediate feedback, **Check and lock answer** permanently saves a selection before revealing its explanation. Unchecked selections can be cleared.
-3. Confirm submission to see your percentage, correct, incorrect and skipped counts, topic breakdown and explanations. Expand your review by opening linked source pages. History shows drafts and submitted attempts. Retakes reuse the original questions without a Claude request and preserve previous results. The personal dashboard shows the latest completed percentage, completed count and three newest attempts. The sample dashboard remains separate.
+3. Confirm submission to see your percentage, correct, incorrect and skipped counts, topic breakdown and explanations. Expand your review by opening linked source pages. History shows drafts and submitted attempts. Retakes reuse the original questions without a Gemini request and preserve previous results. The personal dashboard shows the latest completed percentage, completed count and three newest attempts. The sample dashboard remains separate.
 
 #### Generation and scoring
 
-The server reads the verified owner's ready PDF and uses the tutor retriever to select up to eight 1,750-character passages. Whole-document mode samples across the reading. Other modes rank passages using focus terms or the requested topic. Claude receives those passages and the optional topic as untrusted data. Generation uses the existing server-only SDK, a 155-second overall deadline, a maximum of 6,500 output tokens per call and one repair attempt for invalid responses. Five attempts per ten minutes are allowed per account via `claim_quiz_generation()`.
+The server reads the verified owner's ready PDF and uses the tutor retriever to select up to eight 1,750-character passages. Whole-document mode samples across the reading. Other modes rank passages using focus terms or the requested topic. Gemini receives those passages and the optional topic as untrusted data. Generation uses the existing server-only SDK, a 155-second overall deadline, a maximum of 6,500 output tokens per call and one repair attempt for invalid responses. Five attempts per ten minutes are allowed per account via `claim_quiz_generation()`.
 
 Zod validates all settings, question text, type, difficulty, topic, answer, options, explanation, passage ID and quote. The server checks question uniqueness, mixed coverage, requested count and supporting text. MCQs require four distinct choices with one zero-based index. Boolean questions require a boolean key and no options. The server assigns UUIDs and derives page numbers from reliable extraction metadata. Shuffling remaps the correct index. Missing evidence, insufficient material or malformed output prevents creation.
 
-Scoring compares the submitted choices with the private key using strict equality. A correct choice earns one point. Wrong and unanswered questions earn zero, with separate totals. The percentage is the rounded score divided by the full question count times 100. Topic counts are specific to the current attempt. Claude has no role in scoring. Elapsed time is omitted because a draft can span sessions. No mastery values are written to `topic_progress`.
+Scoring compares the submitted choices with the private key using strict equality. A correct choice earns one point. Wrong and unanswered questions earn zero, with separate totals. The percentage is the rounded score divided by the full question count times 100. Topic counts are specific to the current attempt. Gemini has no role in scoring. Elapsed time is omitted because a draft can span sessions. No mastery values are written to `topic_progress`.
 
 #### Routes and data protection
 
@@ -227,7 +237,7 @@ For live verification, use two test accounts. Generate a mixed quiz, save and re
 
 ### Flashcards and daily review
 
-Phase 8 uses the existing Supabase and Anthropic configuration. On a Phase 7 database apply the two flashcard migrations in order before enabling the new routes. Verify the server has `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY` and a structured-output `ANTHROPIC_MODEL`. A host must allow enough execution time for generation. Existing decks can still be reviewed when Claude is unavailable.
+Phase 8 uses the existing Supabase and Gemini configuration. On a Phase 7 database apply the two flashcard migrations in order before enabling the new routes. Verify the server has `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY` and a structured-output `GEMINI_MODEL`. A host must allow enough execution time for generation. Existing decks can still be reviewed when Gemini is unavailable.
 
 **Student workflow**
 
@@ -238,7 +248,7 @@ Phase 8 uses the existing Supabase and Anthropic configuration. On a Phase 7 dat
 
 **Generation and storage**
 
-The server retrieves text only for a ready document belonging to the verified user. The tutor retrieval module samples or ranks up to eight overlapping passages of up to 1,750 characters. The official Claude SDK receives numbered excerpts, the topic and earlier prompts as untrusted data. Generation uses one to three sequential batches, up to 20 cards each, with a ceiling of 300 plus 240 output tokens per requested card per batch. One repair attempt is shared across batches. The generation deadline is 165 seconds, with a 75-second SDK timeout per call.
+The server retrieves text only for a ready document belonging to the verified user. The tutor retrieval module samples or ranks up to eight overlapping passages of up to 1,750 characters. The official Google Gen AI SDK receives numbered excerpts, the topic and earlier prompts as untrusted data. Generation uses one to three sequential batches, up to 20 cards each, with a ceiling of 300 plus 240 output tokens per requested card per batch. One repair attempt is shared across batches. The generation deadline is 165 seconds, with a 75-second SDK timeout per call.
 
 Zod validates the structure and bounds. Checks reject wrong counts, unsupported difficulty or type mixes, duplicate normalized prompts, identical fronts and backs, and quotes missing from their cited passages. Page numbers come from the server only when the extracted page count is reliable. Insufficient evidence or an invalid final batch stops generation without saving a partial deck.
 
@@ -276,7 +286,7 @@ Due today includes cards already due at query time. Previously reviewed cards co
 
 **Verification and limits**
 
-The Node tests cover input validation, a real PDF fixture, simulated Claude and Supabase calls, multi-batch generation, invalid quotes, quota errors, preview tampering, protected pages, browsing and resumption. Local PostgreSQL tests exercise legacy upgrades, atomic saves, all ratings, due order, mastery and lapses, stale writes, cascades and two-account isolation. For live verification, use two accounts with different PDFs. Check the source links, retry and resume a review, confirm the second account cannot access or rate the first account’s cards, and exercise the controls on mobile and desktop.
+The Node tests cover input validation, a real PDF fixture, simulated Gemini and Supabase calls, multi-batch generation, invalid quotes, quota errors, preview tampering, protected pages, browsing and resumption. Local PostgreSQL tests exercise legacy upgrades, atomic saves, all ratings, due order, mastery and lapses, stale writes, cascades and two-account isolation. For live verification, use two accounts with different PDFs. Check the source links, retry and resume a review, confirm the second account cannot access or rate the first account’s cards, and exercise the controls on mobile and desktop.
 
 Exact quote checks establish source presence. They cannot prove that the model interpreted the passage correctly or detect every paraphrased duplicate. Large PDFs are sampled and topic search uses keywords. A narrow source may support fewer cards than requested. OCR and automated reminders remain outside scope.
 
@@ -286,7 +296,7 @@ Phase 9 implements personal plans, manual and AI-assisted scheduling, a shared c
 
 **Setup and workflow**
 
-Apply migrations nine through twelve to a Phase 8 project before using the new planner. Restart the server with the existing Supabase URL, publishable key, site origin and server secret configured. Manual scheduling and timers work without Claude. AI suggestions also need both Anthropic variables and a structured-output model. No new libraries or environment variables are required.
+Apply migrations nine through twelve to a Phase 8 project before using the new planner. Restart the server with the existing Supabase URL, publishable key, site origin and server secret configured. Manual scheduling and timers work without Gemini. AI suggestions also need both Gemini variables and a structured-output model. No new libraries or environment variables are required.
 
 - Select **New plan**, enter the course, goal and up to twelve topics with difficulty, then choose dates, timezone, learning focus and availability. Create one plan per course. The first plan sets the shared calendar timezone.
 - Select **Add task** to schedule manually or **Generate schedule** for a draft. Inspect the proposed activities and use **Apply schedule** or **Discard**. The planner shows how many topics or moves could not fit.
@@ -302,7 +312,7 @@ GET `/api/planner` returns an authenticated snapshot with database time, calenda
 | --- | --- |
 | `plan` | Validate course, dates, goals, topics, availability and feasibility, then create the plan |
 | `insert`, `edit`, `status`, `delete` | Validate and apply a task change or a batch of proposed activities |
-| `generate` | Produce a Claude-assisted preview without inserting tasks |
+| `generate` | Produce a Gemini-assisted preview without inserting tasks |
 | `suggest` | Preview deterministic moves for one task or up to 100 overdue tasks |
 | `move` | Revalidate confirmed moves against deadlines and current bookings |
 | `timer` | Start, pause, resume or finish a timed session |
@@ -315,9 +325,9 @@ Plan dates span at most 365 days from the start. Scheduling stops at the earlier
 
 The allocator checks the selected weekdays, study window, session count, duration, required breaks, existing tasks and daily budget. On days shared by multiple plans, the lowest applicable daily limits and largest adjacent break apply. Skipped tasks release their slots. A missed session is unfinished after its scheduled end. Suggestions prioritize earlier deadlines, then higher priority. They preserve completed tasks, active timers and occupied slots. There is no background rescheduling.
 
-The authenticated context query matches the selected subject and topics against the student’s records. The server supplies bounded progress data, up to four short note excerpts, up to eight quiz summaries, due flashcard counts and the student’s preferences to Claude. It excludes quiz answer keys and full PDFs. Topics already scheduled or completed in that plan are excluded. Mastery of at least 85 skips a topic unless matching flashcards are due.
+The authenticated context query matches the selected subject and topics against the student’s records. The server supplies bounded progress data, up to four short note excerpts, up to eight quiz summaries, due flashcard counts and the student’s preferences to Gemini. It excludes quiz answer keys and full PDFs. Topics already scheduled or completed in that plan are excluded. Mastery of at least 85 skips a topic unless matching flashcards are due.
 
-Claude proposes ordered activities and priorities using numbered eligible topics. The prompt treats record content as untrusted. Zod and topic checks reject invalid IDs, duplicate titles, missing topics and AI-supplied calendar fields. One repair attempt is allowed, with a 100-second overall generation deadline, a 3,200-token response budget per call and five generation attempts per account per ten-minute window. The server places sessions into available slots, prioritizes near deadlines and adds revision when space permits. Both the preview and confirmed schedule pass the same conflict checks.
+Gemini proposes ordered activities and priorities using numbered eligible topics. The prompt treats record content as untrusted. Zod and topic checks reject invalid IDs, duplicate titles, missing topics and AI-supplied calendar fields. One repair attempt is allowed, with a 100-second overall generation deadline, a 3,200-token response budget per call and five generation attempts per account per ten-minute window. The server places sessions into available slots, prioritizes near deadlines and adds revision when space permits. Both the preview and confirmed schedule pass the same conflict checks.
 
 **Timer and recovery**
 
@@ -325,7 +335,7 @@ The configurable timer tracks active time toward a 5–240 minute goal. PostgreS
 
 **Verification and limits**
 
-Run the full checks below. The planner tests exercise the production Next.js handler with simulated authentication and Claude responses backed by local PostgreSQL, plus schema, DST, ownership, transaction, conflict, review and duration tests. For hosted verification use two accounts, create different plans, reject cross-owner access, check an AI preview, discard and then apply proposals, test simultaneous edits, and reload a running and paused session. Check the compact calendar on a phone and keyboard focus on desktop.
+Run the full checks below. The planner tests exercise the production Next.js handler with simulated authentication and Gemini responses backed by local PostgreSQL, plus schema, DST, ownership, transaction, conflict, review and duration tests. For hosted verification use two accounts, create different plans, reject cross-owner access, check an AI preview, discard and then apply proposals, test simultaneous edits, and reload a running and paused session. Check the compact calendar on a phone and keyboard focus on desktop.
 
 The MVP loads the personal calendar in one snapshot. Refresh to retrieve changes from another tab. Matching by subject and topic can miss relevant resources. Only one calendar timezone and same-day study windows are supported. Plan availability is fixed at creation. Tasks remain editable within those bounds. An expired plan needs a new plan for future work. Automatic Pomodoro cycles, recurring events and reminders are outside this implementation.
 
@@ -445,7 +455,7 @@ npm run build
 npm test
 ```
 
-The route tests exercise the built Next.js request handler, proxy, server actions and callback in memory with simulated Auth and profile responses. They also verify page structure, navigation, sample data, cookie rotation, redirect destinations and access denial. The upload tests use real PDF bytes and the production worker with simulated Auth, PostgREST and Storage responses. The notes tests run the official SDK against simulated Claude responses, including malformed output, insufficient material, timeouts and throttling. Tutor tests also cover retrieval across 480 pages, blank and unknown pages, authenticated question flows, simulated Claude streams, interrupted replies, cancellation, session resumption and invalid references. Quiz tests check the production handler and rendered pages with simulated Claude and Supabase responses, including answer-key privacy, feedback locks, scoring, retakes and stale submissions. PGlite runs the migrations with simulated Supabase roles, Storage tables and two users to check upgrades, isolation, restricted writes and cascades. No live accounts, network access or credentials are needed for the tests. Verify real email delivery and browser interactions separately. Use `npm start` after building to serve the production version.
+The route tests exercise the built Next.js request handler, proxy, server actions and callback in memory with simulated Auth and profile responses. They also verify page structure, navigation, sample data, cookie rotation, redirect destinations and access denial. The upload tests use real PDF bytes and the production worker with simulated Auth, PostgREST and Storage responses. The notes tests run the official SDK against simulated Gemini responses, including malformed output, insufficient material, timeouts and throttling. Tutor tests also cover retrieval across 480 pages, blank and unknown pages, authenticated question flows, simulated Gemini streams, interrupted replies, cancellation, session resumption and invalid references. Quiz tests check the production handler and rendered pages with simulated Gemini and Supabase responses, including answer-key privacy, feedback locks, scoring, retakes and stale submissions. PGlite runs the migrations with simulated Supabase roles, Storage tables and two users to check upgrades, isolation, restricted writes and cascades. No live accounts, network access or credentials are needed for the tests. Verify real email delivery and browser interactions separately. Use `npm start` after building to serve the production version.
 
 For live verification, use two test accounts. Upload a small text PDF and a textless PDF, check their statuses and count, compare page text and test downloading. Confirm the second account cannot list, open, sign or delete the first account’s files. Delete a test PDF and verify its object and database row are gone. Check the 20 MiB boundary through the actual deployment.
 
@@ -464,15 +474,15 @@ The workspace layout keeps sample checklist state in a small React context. Clie
 | `src/app/` | Root layout, landing page, global design tokens and icon |
 | `src/app/(workspace)/` | Shared application layout and workspace routes including sample reading pages |
 | `src/app/api/documents/` | Authenticated upload, signed downloads, deletion and study notes API |
-| `src/lib/ai/`, `src/lib/notes/` | Claude SDK, prompts, evidence checks, chunking and Zod schemas |
+| `src/lib/ai/`, `src/lib/notes/` | Google Gen AI SDK, prompts, evidence checks, chunking and Zod schemas |
 | `src/app/api/tutor/`, `src/lib/tutor/` | Tutor API, private queries, ranking, grounded responses and browser stream decoder |
 | `src/app/api/quizzes/`, `src/lib/quiz/` | Generation, private attempt storage, public projections and deterministic grading |
-| `src/app/api/flashcards/`, `src/lib/flashcards/` | Validated commands, Claude generation, signed previews, queues and storage |
+| `src/app/api/flashcards/`, `src/lib/flashcards/` | Validated commands, Gemini generation, signed previews, queues and storage |
 | `src/components/flashcards/` | Generator, deck library, study controls, local dates and dashboard summary |
 | `src/app/api/analytics/`, `src/lib/analytics/` | Private report endpoint, schema, metric calculations and insights |
 | `src/app/api/rewards/`, `src/lib/rewards/`, `src/components/rewards/` | Progress, daily goals, notifications, validation and milestone display |
 | `src/components/analytics/` | Study totals, activity and score charts, deck progress and topic evidence |
-| `src/app/api/planner/`, `src/lib/planner/` | Commands, validation, dates, slot allocation, learning context, Claude drafts and storage |
+| `src/app/api/planner/`, `src/lib/planner/` | Commands, validation, dates, slot allocation, learning context, Gemini drafts and storage |
 | `src/components/planner/` | Calendar, agenda, forms, review dialogs, daily panel, workspace and timer |
 | `src/components/quiz/` | Setup, interactive runner, question feedback, results and history |
 | `src/components/tutor/` | PDF selection, transcript, history, starter questions and composer |
@@ -508,14 +518,14 @@ The shadcn/ui configuration uses the New York style, CSS variables and Lucide Re
 
 ## Secrets and deployment
 
-Only the public Supabase URL and publishable or anon key may be passed to the browser. Treat the Supabase secret or service role key and Anthropic key as server secrets. Never give them a `NEXT_PUBLIC_` prefix, put them in Next.js config, log them, or return them in props or responses. Use the `server-only` boundary in `src/lib/env.server.ts`. ESLint restricts direct environment access elsewhere in the app.
+Only the public Supabase URL and publishable or anon key may be passed to the browser. Treat the Supabase secret or service role key and Gemini key as server secrets. Never give them a `NEXT_PUBLIC_` prefix, put them in Next.js config, log them, or return them in props or responses. Use the `server-only` boundary in `src/lib/env.server.ts`. ESLint restricts direct environment access elsewhere in the app.
 
 ### Prepare a Vercel preview
 
 1. Use a dedicated Supabase staging project and a stable HTTPS preview hostname. Follow [Connect a Supabase project](#connect-a-supabase-project) in this document. Back up existing data before upgrades. Verify migration history against all 15 files in `supabase/migrations`, including `20261219001400_library_reading.sql`. Keep RLS enabled, expose the public schema to the Data API and keep private helper schemas unexposed.
 2. Verify that `learnova-documents` is private, PDF-only and allows 20 MiB. Inspect policies on `storage.objects` for broad grants from earlier projects. Only the owner may read a managed PDF. Browser clients must have no direct insert, overwrite or delete permission on this bucket. Keep the privileged writer on the server.
 3. In Vercel, connect [Antrikshcodes/education-ps](https://github.com/Antrikshcodes/education-ps) with the repository root `./`, Next.js preset, Node 24, `npm ci` with optional dependencies, `npm run build` and the default Next.js output directory. Select `main` as the production branch. Avoid automatic production releases until authorized. Use a preview branch or separate staging project to verify the candidate commit.
-4. Set the variables from the [configuration table](#connect-a-supabase-project) in the Preview environment. Use `SITE_URL` equal to the preview origin, without a path. Configure the same origin as the staging Supabase Auth Site URL and allow the exact `/auth/callback` URL there. Use matching public and private Supabase keys, a private Anthropic key and an accessible structured-output model. Redeploy after configuration changes. Random preview aliases will fail same-origin writes when they differ from `SITE_URL`.
+4. Set the variables from the [configuration table](#connect-a-supabase-project) in the Preview environment. Use `SITE_URL` equal to the preview origin, without a path. Configure the same origin as the staging Supabase Auth Site URL and allow the exact `/auth/callback` URL there. Use matching public and private Supabase keys, a private Gemini key and an accessible structured-output model. Redeploy after configuration changes. Random preview aliases will fail same-origin writes when they differ from `SITE_URL`.
 5. Check Node function durations against the route budgets, including 180 seconds for uploads. The default [Vercel request limit](https://vercel.com/docs/functions/limitations) is 4.5 MB. To support Learnova’s full 20 MiB raw PDF upload on Vercel, enable Fluid compute and Performance memory (4 GB, Pro or Enterprise) and set the platform flag `VERCEL_SUPPORT_LARGE_REQUEST_BODY=1` for the target environment, then redeploy. This is a hosting option for the larger-body beta, separate from the application variables. A higher Storage limit alone cannot prevent a gateway 413. If unavailable, choose a Node host with adequate request capacity before promising 20 MiB uploads.
 6. Run the local checks in [Verification](#verification) against the release commit and use the checklist below on the preview. Verify the hosted native PDF worker separately from the local build trace. Review logs without collecting PDF text, questions, answers, tokens, signed URLs or credentials.
 
@@ -536,7 +546,7 @@ Only the public Supabase URL and publishable or anon key may be passed to the br
 2. **Dashboard and navigation** — Responsive sample workspace, study plan interactions and material previews.
 3. **Accounts and database** — Supabase Auth, password recovery, user profiles, personal dashboard, database and ownership policies.
 4. **Document processing** — Private file storage, PDF ingestion, extraction and source references.
-5. **Study notes** — Claude generation, source quotes, four styles and version history.
+5. **Study notes** — Gemini generation, source quotes, four styles and version history.
 6. **AI Tutor** — PDF-based tutoring, streamed replies, verified excerpts and conversation history.
 7. **Quiz generation and assessment** — Document-grounded practice, draft resumption, evaluation, history and dashboard summaries.
 8. **Flashcards and spaced repetition** — PDF-based generation, private decks, scheduled reviews and dashboard totals.
