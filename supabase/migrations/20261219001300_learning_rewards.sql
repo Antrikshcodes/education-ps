@@ -410,4 +410,41 @@ $$;
 revoke all on function public.learning_rewards() from public,anon;
 grant execute on function public.learning_rewards() to authenticated;
 
+
+create function public.set_learning_goal(p_metric text,p_target integer,p_zone text)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  u uuid:=auth.uid();
+  zone text;
+  before_level integer;
+begin
+  if u is null then raise insufficient_privilege; end if;
+  if p_metric is null or p_metric not in ('schedule','minutes','tasks','questions','reviews')
+    or p_target is null or p_target not between 1 and 720
+    or (p_metric='minutes' and p_target<5)
+    or (p_metric='tasks' and p_target>12)
+    or (p_metric='schedule' and p_target<>1) then raise invalid_parameter_value; end if;
+  perform learnova_rewards.lock_account(u);
+  if exists(select from public.learning_goals where user_id=u
+    and updated_at>clock_timestamp()-interval '2 seconds') then
+    raise exception 'Wait before changing goals' using errcode='PT429';
+  end if;
+  zone:=learnova_rewards.zone_for(u);
+  if not exists(select from public.learning_goals where user_id=u)
+    and not exists(select from public.study_plans where user_id=u) then
+    if p_zone is null or length(p_zone)>80 or (p_zone<>'UTC' and p_zone!~'^[A-Za-z_]+/[A-Za-z0-9_+/-]+$')
+      or not exists(select from pg_timezone_names where name=p_zone) then raise invalid_parameter_value; end if;
+    zone:=p_zone;
+  end if;
+  insert into public.learning_goals(user_id,metric,target,timezone) values(u,p_metric,p_target,zone)
+    on conflict(user_id) do update set metric=p_metric,target=p_target,updated_at=clock_timestamp();
+  before_level:=(learnova_rewards.balance(u)->>'level')::integer;
+  perform learnova_rewards.check_goal(u,(clock_timestamp() at time zone zone)::date,zone);
+  perform learnova_rewards.level_notice(u,before_level);
+  return public.learning_rewards();
+end;
+$$;
+revoke all on function public.set_learning_goal(text,integer,text) from public,anon;
+grant execute on function public.set_learning_goal(text,integer,text) to authenticated;
+
 commit;
