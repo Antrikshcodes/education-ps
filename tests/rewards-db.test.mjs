@@ -208,3 +208,35 @@ test("DST and planner timezone changes retain original activity dates and daily 
     240,
   );
 });
+test("all sixteen milestones unlock once when their actual thresholds are met", async () => {
+  await sessions("select now()-i*interval '1 day' from generate_series(0,49) i", 3600000);
+  const timed = (await read()).achievements.filter((x) => x.unlocked);
+  assert.deepEqual(timed.map((x) => x.id).sort(), [
+    "days14",
+    "days3",
+    "days30",
+    "days7",
+    "hours10",
+    "hours50",
+    "session",
+  ]);
+  await db.exec(`
+ insert into flashcard_decks(id,user_id,document_id,title) values('${deck}','${a}','${doc}','Deck');
+ insert into flashcards(user_id,document_id,deck_id,front,back)
+ select '${a}','${doc}','${deck}','Term '||i,'Answer' from generate_series(1,100) i;
+ set role authenticated;
+ select rate_flashcard(deck_id,id,0,'good') from flashcards;
+ reset role;
+ insert into study_tasks(user_id,plan_id,title,description,subject,topic,task_type,priority,status,due_date,scheduled_at,duration_minutes,completed_at)
+ values('${a}','${plan}','Study','','Physics','Light','learn','high','completed',current_date,now(),30,now());
+ insert into quiz_sessions(user_id,document_id,title,document_title,total_questions,settings,assessment,answers,submitted_at,score)
+ select '${a}','${doc}','Revision','Physics',5,'{}',
+ jsonb_agg(jsonb_build_object('id',gen_random_uuid(),'topic','Topic '||i,'correct',1)),
+ '[1,1,1,1,1]',now(),5 from generate_series(1,10) i cross join generate_series(1,5) j group by i;`);
+  const data = await read();
+  assert.equal(data.streak.longest, 50);
+  assert.equal(data.achievements.filter((x) => x.unlocked && x.progress === x.target).length, 16);
+  await db.exec("update quiz_sessions set submitted_at=submitted_at");
+  assert.equal(await scalar("(select count(*) from xp_transactions where kind='achievement')"), 16);
+  assert.equal((await read()).xp.total, data.xp.total);
+});
