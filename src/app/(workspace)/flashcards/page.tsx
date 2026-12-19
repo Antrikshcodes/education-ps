@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { requireViewer } from "@/lib/viewer";
 import { serverClient } from "@/lib/supabase/server";
-import { claudeConfigured } from "@/lib/ai/claude";
+import { geminiConfigured } from "@/lib/ai/gemini";
 import { library } from "@/lib/tutor/store";
 export const metadata = { title: "Flashcards" };
 function pageNumber(value: unknown) {
@@ -57,7 +57,7 @@ export default async function FlashcardsPage({ searchParams }: PageProps<"/flash
         {pdfs instanceof Response ? (
           <p role="alert">Couldn’t load study materials. Please refresh.</p>
         ) : documents.length ? (
-          <Generator key={documents[0].id} documents={documents} configured={claudeConfigured()} />
+          <Generator key={documents[0].id} documents={documents} configured={geminiConfigured()} />
         ) : (
           <Card className="items-start px-6">
             <h2 className="text-xl">Start with a reading</h2>

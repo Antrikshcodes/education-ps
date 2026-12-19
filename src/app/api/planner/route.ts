@@ -1,5 +1,5 @@
 import { authorize, privateHeaders, problem } from "@/lib/documents/server";
-import { GenerationError } from "@/lib/ai/claude";
+import { GenerationError } from "@/lib/ai/gemini";
 import { readCommand } from "@/lib/ai/request";
 import { command } from "@/lib/planner/schema";
 import { change, conflict, snapshot } from "@/lib/planner/store";

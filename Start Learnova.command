@@ -37,8 +37,8 @@ if (!conf.NEXT_PUBLIC_SUPABASE_URL || !(conf.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KE
   process.exit(1);
 }
 if (!conf.SUPABASE_SERVICE_ROLE_KEY) console.warn("Missing server key. Private PDF uploads and planner changes are unavailable.");
-if (!conf.ANTHROPIC_API_KEY?.trim() || !conf.ANTHROPIC_MODEL?.trim()) {
-  console.warn("AI generation is off. Add ANTHROPIC_API_KEY and ANTHROPIC_MODEL to .env.local and restart to enable it.");
+if (!conf.GEMINI_API_KEY?.trim() || !conf.GEMINI_MODEL?.trim()) {
+  console.warn("AI generation is off. Add GEMINI_API_KEY and GEMINI_MODEL to .env.local and restart to enable it.");
 }
 JS
 

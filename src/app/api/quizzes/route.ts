@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { claudeConfigured, GenerationError } from "@/lib/ai/claude";
+import { geminiConfigured, GenerationError } from "@/lib/ai/gemini";
 import { readCommand } from "@/lib/ai/request";
 import { authorize, documentWriter, privateHeaders, problem } from "@/lib/documents/server";
 import { generateQuiz } from "@/lib/quiz/generate";
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       if (!pdf) return problem("Document not found.", 404);
       if (pdf.status !== "ready" || !pdf.extracted_text?.trim())
         return problem("Choose a ready PDF with readable text.", 409);
-      if (!claudeConfigured())
+      if (!geminiConfigured())
         return problem(
           "AI generation is unavailable. Please try again later or contact support.",
           503,

@@ -1,6 +1,6 @@
 import { parseJSON, readCommand } from "@/lib/ai/request";
 import { z } from "zod";
-import { claudeConfigured, GenerationError } from "@/lib/ai/claude";
+import { geminiConfigured, GenerationError } from "@/lib/ai/gemini";
 import { authorize, privateHeaders, problem } from "@/lib/documents/server";
 import { sourcePages } from "@/lib/documents/pages";
 import { generate, partition, verified } from "@/lib/notes/generate";
@@ -108,7 +108,7 @@ export async function POST(request: Request, context: Context) {
       if (error) return problem("Couldn’t save your notes. Keep this tab open and retry.", 502);
       return json({ version: data });
     }
-    if (!claudeConfigured())
+    if (!geminiConfigured())
       return problem(
         "AI generation is unavailable. Please try again later or contact support.",
         503,

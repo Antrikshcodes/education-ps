@@ -1,6 +1,6 @@
 import "server-only";
 import { randomInt, randomUUID } from "node:crypto";
-import { createClaude, GenerationError } from "@/lib/ai/claude";
+import { createGemini, GenerationError } from "@/lib/ai/gemini";
 import { sourcePages } from "@/lib/documents/pages";
 import { retrieve } from "@/lib/tutor/retrieve";
 import { generated, validSet, type PrivateQuestion, type Settings } from "./schema";
@@ -38,7 +38,7 @@ export async function generateQuiz(
   const passages = retrieve(pages, pageCount, query, []);
   if (!passages.length) throw new GenerationError("Choose a PDF containing readable text.", 422);
   const signal = AbortSignal.any([requestSignal, AbortSignal.timeout(155000)]);
-  const ask = createClaude(signal, "quiz");
+  const ask = createGemini(signal, "quiz");
   const { questions } = await ask(
     generated,
     instructions(settings),

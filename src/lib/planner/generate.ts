@@ -1,5 +1,5 @@
 import "server-only";
-import { createClaude, claudeConfigured, GenerationError } from "@/lib/ai/claude";
+import { createGemini, geminiConfigured, GenerationError } from "@/lib/ai/gemini";
 import type { serverClient } from "@/lib/supabase/server";
 import { outline, type Plan, type Snapshot, type Draft } from "./schema";
 import { Calendar, ScheduleError, type Work } from "./schedule";
@@ -19,7 +19,7 @@ export async function generate(
   plan: Plan,
   signal: AbortSignal,
 ) {
-  if (!claudeConfigured())
+  if (!geminiConfigured())
     throw new GenerationError(
       "AI generation is unavailable. Please try again later or contact support.",
       503,
@@ -62,7 +62,7 @@ export async function generate(
     end_date,
     timezone,
   } = plan;
-  const ask = createClaude(AbortSignal.any([signal, AbortSignal.timeout(100000)]), "planner");
+  const ask = createGemini(AbortSignal.any([signal, AbortSignal.timeout(100000)]), "planner");
   const { items } = await ask(
     outline,
     prompt,

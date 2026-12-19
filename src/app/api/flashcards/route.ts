@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { authorize, documentWriter, privateHeaders, problem } from "@/lib/documents/server";
-import { claudeConfigured, GenerationError } from "@/lib/ai/claude";
+import { geminiConfigured, GenerationError } from "@/lib/ai/gemini";
 import { readCommand } from "@/lib/ai/request";
 import { generateCards } from "@/lib/flashcards/generate";
 import { command } from "@/lib/flashcards/schema";
@@ -86,7 +86,7 @@ export async function POST(request: Request) {
       return problem("Choose a ready PDF with readable text.", 409);
     if (body.action === "save")
       return json(await savePreview(owner, body.preview, body.proof, body.title));
-    if (!claudeConfigured())
+    if (!geminiConfigured())
       return problem(
         "AI generation is unavailable. Please try again later or contact support.",
         503,

@@ -6,11 +6,11 @@ const env = process.env;
 
 export const serverEnv = {
   supabaseServiceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
-  get anthropicApiKey() {
-    return env.ANTHROPIC_API_KEY?.trim();
+  get geminiApiKey() {
+    return env.GEMINI_API_KEY?.trim();
   },
-  get anthropicModel() {
-    return env.ANTHROPIC_MODEL?.trim();
+  get geminiModel() {
+    return env.GEMINI_MODEL?.trim();
   },
 } as const;
 

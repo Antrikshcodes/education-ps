@@ -1,11 +1,11 @@
 import "server-only";
 import { z } from "zod";
-import { createClaude, GenerationError } from "@/lib/ai/claude";
+import { createGemini, GenerationError } from "@/lib/ai/gemini";
 import { digestPrompt, notesPrompt } from "./prompts";
 import { citation, notesSchema, type Notes, type Style } from "./schema";
 
 type Page = { page: number; text: string };
-// Claude can decline an insufficient source without having to invent required fields.
+// Gemini can decline an insufficient source without having to invent required fields.
 const synthesis = z.strictObject({ guide: notesSchema.nullable() });
 const digest = z.strictObject({
   evidence: z.array(citation.extend({ point: z.string().trim().min(1).max(600) })).max(10),
@@ -65,7 +65,7 @@ export async function generate(
 ) {
   const stop = new AbortController();
   const signal = AbortSignal.any([requestSignal, stop.signal, AbortSignal.timeout(165000)]);
-  const ask = createClaude(signal);
+  const ask = createGemini(signal);
   try {
     let evidence = parts[0];
     let input: unknown = { title, pages: evidence };

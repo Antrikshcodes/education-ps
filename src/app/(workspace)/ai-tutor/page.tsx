@@ -6,7 +6,7 @@ import { TutorWorkspace } from "@/components/tutor/workspace";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { RefreshLibrary } from "@/components/library/controls";
-import { claudeConfigured } from "@/lib/ai/claude";
+import { geminiConfigured } from "@/lib/ai/gemini";
 import { requireViewer } from "@/lib/viewer";
 import { serverClient } from "@/lib/supabase/server";
 import { library, sessions } from "@/lib/tutor/store";
@@ -42,7 +42,7 @@ export default async function TutorPage({ searchParams }: PageProps<"/ai-tutor">
           library={docs}
           pdf={chats.pdf}
           initial={{ sessions: chats.sessions, more: chats.more }}
-          configured={claudeConfigured()}
+          configured={geminiConfigured()}
         />
       ) : (
         <Card className="items-center px-6 py-16 text-center">

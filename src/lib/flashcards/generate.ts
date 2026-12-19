@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { createClaude, GenerationError } from "@/lib/ai/claude";
+import { createGemini, GenerationError } from "@/lib/ai/gemini";
 import { sourcePages } from "@/lib/documents/pages";
 import { retrieve } from "@/lib/tutor/retrieve";
 import { batchSchema, validBatch, type Preview, type Settings } from "./schema";
@@ -41,7 +41,7 @@ export async function generateCards(
     [],
   );
   if (!passages.length) throw new GenerationError("This PDF needs readable text.", 422);
-  const ask = createClaude(AbortSignal.any([signal, AbortSignal.timeout(165000)]), "flashcards");
+  const ask = createGemini(AbortSignal.any([signal, AbortSignal.timeout(165000)]), "flashcards");
   const cards: Preview["cards"] = [];
   // Bound each response and include earlier prompts to prevent repetition.
   const batches = Math.ceil(settings.count / 20);

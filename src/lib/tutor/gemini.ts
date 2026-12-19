@@ -1,7 +1,12 @@
 import "server-only";
 import { z } from "zod";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { claudeClient, claudeError, GenerationError } from "@/lib/ai/claude";
+import {
+  geminiClient,
+  geminiError,
+  GenerationError,
+  jsonConfig,
+  readCandidate,
+} from "@/lib/ai/gemini";
 import { parseJSON } from "@/lib/ai/request";
 import type { Passage } from "./retrieve";
 import type { Answer, Source } from "./types";
@@ -71,7 +76,7 @@ export async function tutorAnswer(
   signal: AbortSignal,
   progress: (text: string) => void,
 ): Promise<Answer> {
-  const { client, model } = claudeClient();
+  const { client, model } = geminiClient();
   const sources: Source[] = [];
   const parts: z.infer<typeof paragraph>[] = [];
   const reader = paragraphReader((value) => {
@@ -91,27 +96,20 @@ export async function tutorAnswer(
     progress(item.text);
   });
   try {
-    const stream = await client.messages.create(
-      {
-        model,
-        system,
-        stream: true,
-        max_tokens: 2400,
-        messages: [{ role: "user", content: JSON.stringify(input) }],
-        output_config: { format: zodOutputFormat(format) },
-      },
-      { signal },
-    );
-    let complete = false,
-      stopped = false;
-    for await (const event of stream) {
-      if (event.type === "content_block_delta" && event.delta.type === "text_delta")
-        reader.push(event.delta.text);
-      if (event.type === "message_delta") complete = event.delta.stop_reason === "end_turn";
-      if (event.type === "message_stop") stopped = true;
+    signal.throwIfAborted();
+    const stream = await client.models.generateContentStream({
+      model,
+      contents: JSON.stringify(input),
+      config: jsonConfig(format, system, 2400, signal),
+    });
+    let complete = false;
+    for await (const chunk of stream) {
+      const candidate = readCandidate(chunk);
+      if (candidate.text) reader.push(candidate.text);
+      if (candidate.complete) complete = true;
     }
     signal.throwIfAborted();
-    if (!complete || !stopped)
+    if (!complete)
       throw new GenerationError("The reply was interrupted. Retry your question.", 502);
     const parsed = reader.finish();
     if (!parsed.success || JSON.stringify(parsed.data.paragraphs) !== JSON.stringify(parts))
@@ -125,6 +123,6 @@ export async function tutorAnswer(
       sources,
     };
   } catch (error) {
-    throw claudeError(error, signal);
+    throw geminiError(error, signal);
   }
 }

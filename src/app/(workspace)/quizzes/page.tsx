@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { requireViewer } from "@/lib/viewer";
 import { serverClient } from "@/lib/supabase/server";
-import { claudeConfigured } from "@/lib/ai/claude";
+import { geminiConfigured } from "@/lib/ai/gemini";
 import { library } from "@/lib/tutor/store";
 import { summaryFields } from "@/lib/quiz/store";
 
@@ -63,7 +63,7 @@ export default async function QuizzesPage({ searchParams }: PageProps<"/quizzes"
       {pdfs instanceof Response ? (
         <p role="alert">Couldn’t load study materials. Please refresh.</p>
       ) : documents.length ? (
-        <QuizSetup key={documents[0].id} documents={documents} configured={claudeConfigured()} />
+        <QuizSetup key={documents[0].id} documents={documents} configured={geminiConfigured()} />
       ) : (
         <Card className="items-start px-6">
           <h2 className="text-xl">Start with a reading</h2>

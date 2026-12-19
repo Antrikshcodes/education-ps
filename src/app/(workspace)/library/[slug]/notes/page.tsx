@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { RefreshLibrary } from "@/components/library/controls";
 import { NotesWorkspace } from "@/components/notes/workspace";
-import { claudeConfigured } from "@/lib/ai/claude";
+import { geminiConfigured } from "@/lib/ai/gemini";
 import { serverClient } from "@/lib/supabase/server";
 import { requireViewer } from "@/lib/viewer";
 
@@ -40,7 +40,7 @@ export default async function NotesPage({ params }: PageProps<"/library/[slug]/n
       </Link>
       <h1 className="text-3xl">Study notes</h1>
       {result.data.status === "ready" ? (
-        <NotesWorkspace key={slug} id={slug} configured={claudeConfigured()} />
+        <NotesWorkspace key={slug} id={slug} configured={geminiConfigured()} />
       ) : (
         <p>Open the document to check its status. Notes need a PDF with extracted text.</p>
       )}

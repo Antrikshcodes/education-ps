@@ -1,6 +1,6 @@
-import { claudeConfigured, GenerationError } from "@/lib/ai/claude";
+import { geminiConfigured, GenerationError } from "@/lib/ai/gemini";
 import { readCommand } from "@/lib/ai/request";
-import { tutorAnswer } from "@/lib/tutor/claude";
+import { tutorAnswer } from "@/lib/tutor/gemini";
 import { retrieve } from "@/lib/tutor/retrieve";
 import type { TurnEvent } from "@/lib/tutor/types";
 import { z } from "zod";
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
   if (chat instanceof Response) return chat;
   if ((chat.messages.at(-1)?.id ?? null) !== previous)
     return problem("This chat has changed. Reopen it to read the latest messages.", 409);
-  if (!claudeConfigured())
+  if (!geminiConfigured())
     return problem("AI generation is unavailable. Please try again later or contact support.", 503);
   const { client } = access;
   const quota = await client.rpc("claim_tutor_question");
