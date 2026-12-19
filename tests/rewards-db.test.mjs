@@ -240,3 +240,8 @@ test("all sixteen milestones unlock once when their actual thresholds are met", 
   assert.equal(await scalar("(select count(*) from xp_transactions where kind='achievement')"), 16);
   assert.equal((await read()).xp.total, data.xp.total);
 });
+test("moving west preserves lifetime dates without crediting tomorrow to today's run", async () => {
+  await sessions("values ('2025-02-01 00:00Z'::timestamptz),('2025-02-02 00:00Z')");
+  const report = await scalar(`learnova_rewards.streak('${a}',date '2025-02-01')`);
+  assert.deepEqual(report, { current: 1, longest: 2, days: 2, last: "2025-02-02" });
+});

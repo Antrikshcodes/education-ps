@@ -119,13 +119,16 @@ create function learnova_rewards.streak(u uuid,today date) returns jsonb
 language sql stable set search_path='' as $$
   with days as (
     select distinct activity_date d from public.xp_transactions
-    where user_id=u and kind in ('session','task','quiz','review') and activity_date<=today
+    where user_id=u and kind in ('session','task','quiz','review')
   ), runs as (
-    select max(d) last_day,count(*) length from (
+    -- A westward timezone change can temporarily put an earned date ahead of
+    -- today. Keep lifetime history, but never extend today's run into tomorrow.
+    select max(d) last_day,count(*) length,max(d) filter(where d<=today) through_day,
+      count(*) filter(where d<=today) through_length from (
       select d,d-row_number() over(order by d)::integer as run from days
     ) grouped group by run
   )
-  select jsonb_build_object('current',coalesce(max(length) filter(where last_day>=today-1),0),
+  select jsonb_build_object('current',coalesce(max(through_length) filter(where through_day>=today-1),0),
     'longest',coalesce(max(length),0),'days',coalesce(sum(length),0),'last',max(last_day))
   from runs
 $$;
