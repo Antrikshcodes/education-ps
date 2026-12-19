@@ -205,4 +205,64 @@ create function learnova_rewards.catalog() returns table(
     ('hours50','Fifty hours studied','Accumulate fifty hours in qualifying timers.','clock','Progress','minutes',3000,250)
 $$;
 
+
+-- Mirror analytics evidence thresholds with reward-eligible quizzes only.
+-- Self-reported topic_progress and unscored work cannot unlock mastery.
+create function learnova_rewards.mastered(u uuid) returns integer
+language sql stable set search_path='' as $$
+  with ratings as (
+    select distinct on (r.flashcard_id) r.flashcard_id,r.rating
+    from public.flashcard_reviews r where r.user_id=u and r.reviewed_at<=clock_timestamp()
+    order by r.flashcard_id,r.reviewed_at desc,r.id
+  ), evidence as (
+    select c.document_id,lower(btrim(c.topic)) topic,r.rating in ('good','easy') correct
+    from ratings r join public.flashcards c on c.user_id=u and c.id=r.flashcard_id
+    union all
+    select q.document_id,lower(btrim(item->>'topic')),
+      item->'correct'<>'null'::jsonb and item->'correct'=q.answers->(n::integer-1)
+    from public.quiz_sessions q
+    join public.xp_transactions x on x.user_id=q.user_id and x.kind='quiz' and x.reference_id=q.id::text
+    cross join lateral jsonb_array_elements(q.assessment) with ordinality as items(item,n)
+    where q.user_id=u and q.settings is not null and q.score is not null
+  )
+  select count(*)::integer from (
+    select document_id,topic from evidence where topic<>'' group by document_id,topic
+    having count(*)>=5 and count(*) filter(where correct)*100>=85*count(*)
+  ) mastered
+$$;
+
+create function learnova_rewards.metrics(u uuid,run jsonb) returns jsonb
+language sql stable set search_path='' as $$
+  select jsonb_build_object(
+    'sessions',count(*) filter(where kind='session'),
+    'minutes',coalesce(sum(units) filter(where kind='session'),0)::bigint/60000,
+    'quizzes',count(*) filter(where kind='quiz'),
+    'perfect',count(*) filter(where kind='quiz' and perfect),
+    'reviews',count(*) filter(where kind='review'),
+    'streak',run->'longest','topics',learnova_rewards.mastered(u),
+    'plans',(select count(*) from (
+      select plan_id from public.study_tasks where user_id=u and plan_id is not null
+      group by plan_id having bool_and(status='completed') and max(completed_at)<=clock_timestamp()
+    ) complete)
+  ) from public.xp_transactions where user_id=u
+$$;
+
+create function learnova_rewards.unlock(u uuid,d date) returns void
+language plpgsql set search_path='' as $$
+declare
+  counts jsonb:=learnova_rewards.metrics(u,learnova_rewards.streak(u,d));
+begin
+  with unlocked as (
+    insert into public.xp_transactions(user_id,kind,reference_id,activity_date,xp_amount,occurred_at)
+      select u,'achievement',id,d,reward,clock_timestamp() from learnova_rewards.catalog()
+      where (counts->>metric)::bigint>=target
+      on conflict do nothing returning reference_id,xp_amount
+  )
+  insert into public.reward_notifications(user_id,kind,event_key,message)
+    select u,case when metric='streak' then 'streak' else 'achievement' end,id,
+      name||' · +'||xp_amount||' XP'
+    from unlocked join learnova_rewards.catalog() on id=reference_id;
+end;
+$$;
+
 commit;
