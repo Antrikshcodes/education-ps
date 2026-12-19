@@ -50,6 +50,7 @@ export const config = {
     "/library/:path*",
     "/planner/:path*",
     "/analytics/:path*",
+    "/achievements/:path*",
     "/settings/:path*",
     "/ai-tutor/:path*",
     "/quizzes/:path*",
