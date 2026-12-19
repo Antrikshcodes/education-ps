@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Award,
   CalendarDays,
   ChartColumn,
   ClipboardCheck,
@@ -25,6 +26,7 @@ const navigation = [
   { href: "/planner", label: "Study Planner", icon: CalendarDays },
   { href: "/flashcards", label: "Flashcards", icon: Layers },
   { href: "/analytics", label: "Analytics", icon: ChartColumn },
+  { href: "/achievements", label: "Achievements", icon: Award },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 

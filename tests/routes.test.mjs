@@ -10,6 +10,7 @@ const workspace = [
   "/planner",
   "/flashcards",
   "/analytics",
+  "/achievements",
   "/settings",
 ];
 const readings = [
