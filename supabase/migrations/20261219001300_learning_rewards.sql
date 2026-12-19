@@ -52,4 +52,38 @@ create policy personal_goal on public.learning_goals for select to authenticated
 create policy personal_notifications on public.reward_notifications for select to authenticated
   using(user_id=(select auth.uid()));
 
+
+-- Change the schedule in one place. Existing receipts keep their original value.
+create function learnova_rewards.rates() returns jsonb language sql immutable set search_path='' as $$
+  select '{"session":20,"task":10,"quiz":25,"high_score":15,"review":0,"deck":15,"goal":30}'::jsonb
+$$;
+
+create function learnova_rewards.zone_for(u uuid) returns text language sql stable set search_path='' as $$
+  select coalesce((select timezone from public.study_plans where user_id=u order by created_at limit 1),
+    (select timezone from public.learning_goals where user_id=u),'UTC')
+$$;
+
+-- All producers serialize per account, including simultaneous quiz and planner commits.
+create function learnova_rewards.lock_account(u uuid) returns void language sql set search_path='' as $$
+  select pg_advisory_xact_lock(hashtextextended('learnova:rewards:'||u::text,0))
+$$;
+
+create function learnova_rewards.credit(u uuid,k text,ref text,d date,stamp timestamptz,
+  quantity bigint default 0,is_perfect boolean default false)
+returns boolean language plpgsql set search_path='' as $$
+declare
+  points integer := (learnova_rewards.rates()->>k)::integer;
+begin
+  if stamp is null or stamp>clock_timestamp() then return false; end if;
+  -- Bound repeatable awards without dropping genuine study history.
+  if k in ('task','quiz','session','deck') and
+    (select count(*) from public.xp_transactions where user_id=u and activity_date=d
+      and kind=k and xp_amount>0)>=12 then points:=0; end if;
+  insert into public.xp_transactions(user_id,kind,reference_id,activity_date,xp_amount,units,perfect,occurred_at)
+    values(u,k,ref,d,points,quantity,is_perfect,stamp)
+    on conflict do nothing;
+  return found;
+end;
+$$;
+
 commit;
