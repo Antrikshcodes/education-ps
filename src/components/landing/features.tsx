@@ -31,11 +31,7 @@ const features = [
 
 export function Features() {
   return (
-    <section
-      id="features"
-      aria-label="Planned features"
-      className="scroll-mt-6 border-y bg-muted/70"
-    >
+    <section id="features" aria-label="Study tools" className="scroll-mt-6 border-y bg-muted/70">
       <div className="container-page grid gap-4 py-10 sm:grid-cols-2 lg:grid-cols-4 lg:py-14">
         {features.map(({ name, icon: Icon, tone, text }) => (
           <Card key={name} className="sm:py-7">

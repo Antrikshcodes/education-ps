@@ -15,7 +15,7 @@ const steps = [
 const questions = [
   [
     "What can I try today?",
-    "Upload a text-based PDF, read its pages and generate study notes with source quotes. You can also explore a sample study plan.",
+    "Upload a text-based PDF, read its pages and generate study notes with source quotes. Ask the tutor a question, try a quiz or schedule a review.",
   ],
   [
     "Do I need an account?",
@@ -32,7 +32,9 @@ export function Guide() {
     <div className="container-page">
       <section id="how-it-works" className="border-b py-16 lg:py-24">
         <h2 className="text-3xl sm:text-4xl">How it works</h2>
-        <p className="mt-3 text-muted-foreground">A look at the study workflow we’re building.</p>
+        <p className="mt-3 text-muted-foreground">
+          From a class reading to a revision plan in three steps.
+        </p>
         <ol className="mt-10 grid gap-8 md:grid-cols-3">
           {steps.map(([title, text], index) => (
             <li key={title}>
