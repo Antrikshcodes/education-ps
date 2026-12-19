@@ -454,10 +454,10 @@ create function public.claim_reward_notifications() returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare
   u uuid:=auth.uid();
+  inbox jsonb;
 begin
   if u is null then raise insufficient_privilege; end if;
-  return (
-    with claimed as (
+  with claimed as (
       update public.reward_notifications set claimed_at=clock_timestamp()
         where user_id=u and claimed_at is null returning kind,event_key
     ), latest as (
@@ -466,8 +466,8 @@ begin
     )
     select coalesce(jsonb_agg(jsonb_build_object('kind',l.kind,'message',l.message,
       'fresh',c.event_key is not null,'at',l.created_at) order by l.created_at desc,l.kind,l.event_key),'[]')
-      from latest l left join claimed c using(kind,event_key)
-  );
+      into inbox from latest l left join claimed c using(kind,event_key);
+  return inbox;
 end;
 $$;
 revoke all on function public.claim_reward_notifications() from public,anon;
