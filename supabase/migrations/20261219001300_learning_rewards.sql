@@ -265,4 +265,56 @@ begin
 end;
 $$;
 
+
+-- This projection reads only columns whose writes are restricted by Phases 7–9.
+-- UUIDs survive option/question shuffling, so repeated retakes can be recognized.
+create view learnova_rewards.sources as
+  select 'session' kind,user_id,id,ended_at stamp,elapsed_ms units,null::int percentage,null::uuid deck
+    from public.study_sessions where state='finished' and elapsed_ms>=300000 and started_at<=ended_at
+      and elapsed_ms<=extract(epoch from ended_at-started_at)*1000+1000
+  union all
+  select 'task',user_id,id,completed_at,duration_minutes,null,null
+    from public.study_tasks where plan_id is not null and status='completed'
+  union all
+  select 'quiz',q.user_id,q.id,q.submitted_at,a.answered,q.percentage,null
+    from public.quiz_sessions q
+    cross join lateral (select count(*) answered from jsonb_array_elements(q.answers) answer
+      where answer<>'null'::jsonb) a
+    where q.settings is not null and q.score is not null and a.answered*2>=q.total_questions
+  union all
+  select 'review',r.user_id,r.id,r.reviewed_at,1,null,c.deck_id
+    from public.flashcard_reviews r join public.flashcards c
+    on c.id=r.flashcard_id and c.user_id=r.user_id;
+
+create function learnova_rewards.capture(e learnova_rewards.sources,zone text,live boolean)
+returns boolean language plpgsql set search_path='' as $$
+declare
+  d date:=(e.stamp at time zone zone)::date;
+  u uuid:=e.user_id;
+  ref text:=e.id::text;
+begin
+  if e.kind='quiz' and exists(
+    select from public.xp_transactions x
+    join public.quiz_sessions old_quiz on old_quiz.user_id=x.user_id and old_quiz.id::text=x.reference_id
+    join public.quiz_sessions submitted on submitted.user_id=x.user_id and submitted.id=e.id
+    where x.user_id=u and x.activity_date=d and x.kind='quiz'
+      and submitted.assessment->0->>'id' is not null
+      and old_quiz.assessment @> jsonb_build_array(jsonb_build_object('id',submitted.assessment->0->>'id'))
+  ) then return false; end if;
+  if not learnova_rewards.credit(u,e.kind,ref,d,e.stamp,e.units,coalesce(e.percentage=100,false))
+    then return false; end if;
+  if e.kind='quiz' and e.percentage>=80 and exists(select from public.xp_transactions
+      where user_id=u and kind='quiz' and reference_id=ref and xp_amount>0) then
+    perform learnova_rewards.credit(u,'high_score',ref,d,e.stamp);
+  elsif e.kind='review' and live and not exists(
+    select from public.flashcards where user_id=u and deck_id=e.deck and review_at<=e.stamp
+  ) then
+    -- The scheduler has already advanced the rated card. Only a cleared deck
+    -- counts as a session, even when using the cross-deck review queue.
+    perform learnova_rewards.credit(u,'deck',e.deck::text||':'||to_char(d,'YYYY-MM-DD'),d,e.stamp);
+  end if;
+  return true;
+end;
+$$;
+
 commit;
