@@ -377,4 +377,37 @@ begin
 end;
 $$;
 
+
+create function public.learning_rewards() returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare
+  u uuid:=auth.uid();
+  zone text;
+  today date;
+  run jsonb;
+  counts jsonb;
+  milestones jsonb;
+begin
+  if u is null then raise insufficient_privilege; end if;
+  zone:=learnova_rewards.zone_for(u);
+  today:=(now() at time zone zone)::date;
+  run:=learnova_rewards.streak(u,today);
+  counts:=learnova_rewards.metrics(u,run);
+  select jsonb_agg(to_jsonb(c)||jsonb_build_object('unlocked',x.created_at,
+    'reward',coalesce(x.xp_amount,c.reward),
+    'progress',case when x.created_at is not null then c.target
+      else least(c.target,(counts->>c.metric)::bigint) end) order by c.category,c.target,c.id)
+    into milestones
+    from learnova_rewards.catalog() c left join public.xp_transactions x
+      on x.user_id=u and x.kind='achievement' and x.reference_id=c.id;
+  return jsonb_build_object('zone',zone,'today',today,'streak',run,'rates',learnova_rewards.rates(),
+    'chooseZone',not exists(select from public.study_plans where user_id=u)
+      and not exists(select from public.learning_goals where user_id=u),
+    'xp',learnova_rewards.balance(u),'goal',learnova_rewards.goal(u,today,zone),
+    'achievements',milestones);
+end;
+$$;
+revoke all on function public.learning_rewards() from public,anon;
+grant execute on function public.learning_rewards() to authenticated;
+
 commit;
