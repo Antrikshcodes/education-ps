@@ -86,4 +86,30 @@ begin
 end;
 $$;
 
+
+-- Level L starts at base * (L - 1)^2. No mutable level or XP balance.
+create function learnova_rewards.progression(total bigint) returns jsonb
+language sql immutable set search_path='' as $$
+  with curve as (select 100::bigint as base),
+  step as (select base,floor(sqrt(total::numeric/base))::bigint n from curve)
+  select jsonb_build_object('total',total,'level',n+1,'start',base*n*n,'next',base*(n+1)*(n+1)) from step
+$$;
+
+create function learnova_rewards.balance(u uuid) returns jsonb language sql stable set search_path='' as $$
+  select learnova_rewards.progression(coalesce(sum(xp_amount),0))
+    from public.xp_transactions where user_id=u
+$$;
+
+create function learnova_rewards.level_notice(u uuid,prior_level integer) returns void
+language plpgsql set search_path='' as $$
+declare
+  reached integer:=(learnova_rewards.balance(u)->>'level')::integer;
+begin
+  if reached>prior_level then
+    insert into public.reward_notifications(user_id,kind,event_key,message)
+      values(u,'level',reached::text,'You reached level '||reached) on conflict do nothing;
+  end if;
+end;
+$$;
+
 commit;
