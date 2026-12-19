@@ -148,12 +148,12 @@ export function Schedule({
     <Card className="gap-4 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl">Schedule</h2>
-        <div className="flex rounded-lg bg-muted p-1">
+        <div className="flex flex-wrap rounded-lg bg-muted p-1">
           {views.map((v) => (
             <button
               key={v}
               aria-pressed={view === v}
-              className="rounded-md px-2.5 py-2 text-xs font-medium text-muted-foreground aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-control sm:text-sm"
+              className="min-h-10 rounded-md px-2.5 py-2 text-xs font-medium text-muted-foreground aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-control sm:text-sm"
               onClick={() => setView(v)}
             >
               {v}
@@ -168,7 +168,7 @@ export function Schedule({
               key={f}
               aria-pressed={filter === f}
               onClick={() => setFilter(f)}
-              className="rounded-md px-2.5 py-2 text-xs font-medium hover:bg-muted aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+              className="min-h-10 rounded-md px-2.5 py-2 text-xs font-medium hover:bg-muted aria-pressed:bg-accent aria-pressed:text-accent-foreground"
             >
               {f}
             </button>
@@ -213,8 +213,8 @@ export function Schedule({
               <div
                 key={day}
                 className={cn(
-                  "min-w-0 space-y-1 border-t border-r p-0.5 nth-[7n]:border-r-0 md:p-1.5",
-                  view === "Week" ? "md:min-h-44" : "md:min-h-24",
+                  "min-w-0 space-y-1 border-t border-r p-0.5 nth-[7n]:border-r-0 xl:p-1.5",
+                  view === "Week" ? "xl:min-h-44" : "xl:min-h-24",
                   view === "Month" && day.slice(0, 7) !== anchor.slice(0, 7) && "bg-muted/60",
                 )}
               >
@@ -236,12 +236,12 @@ export function Schedule({
                   </span>
                   <span
                     className={cn(
-                      "mb-1 size-1.5 rounded-full md:hidden",
+                      "mb-1 size-1.5 rounded-full xl:hidden",
                       events.length && "bg-primary",
                     )}
                   />
                 </button>
-                <div className="hidden space-y-1 md:block">
+                <div className="hidden space-y-1 xl:block">
                   {events
                     .slice(0, view === "Month" ? 2 : undefined)
                     .map(({ task, time }) => event(task, time, true))}
@@ -265,7 +265,7 @@ export function Schedule({
       <div
         className={cn(
           "space-y-2",
-          (view === "Month" || view === "Week") && matches.length && "md:hidden",
+          (view === "Month" || view === "Week") && matches.length && "xl:hidden",
         )}
       >
         {matches.map(({ date, task, time }, i) => (
