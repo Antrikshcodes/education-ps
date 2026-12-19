@@ -270,7 +270,7 @@ export function TutorWorkspace({ library, pdf, initial, configured }: Props) {
             )}
             {!configured && (
               <p className="text-sm text-muted-foreground">
-                Replies are temporarily unavailable. You can still read saved conversations.
+                Replies are temporarily unavailable. Saved chats are still available.
               </p>
             )}
             <form
