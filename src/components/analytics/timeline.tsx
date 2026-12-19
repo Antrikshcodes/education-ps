@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Day } from "@/lib/analytics/schema";
 import { plus } from "@/lib/planner/time";
@@ -38,14 +38,18 @@ function series({ days, first, span }: Props, metric: Metric) {
 export function Timeline(props: Props) {
   const [metric, select] = useState<Metric>(props.quiz ? "score" : "ms");
   const [hover, highlight] = useState<number | null>(null);
-  const [offset, page] = useState(0);
-  const { points, width } = series(props, metric);
+  const [start, page] = useState(0);
+  const { days, first, span, quiz } = props;
+  const { points, width } = useMemo(
+    () => series({ days, first, span }, metric),
+    [days, first, span, metric],
+  );
   // Keep the midpoint label integral even for just one session or review.
   const unit = metric === "ms" ? 120000 : 2;
   const peak = Math.max(1, ...points.map((p) => p.amount ?? 0));
   const max = props.quiz ? 100 : Math.ceil(peak / unit) * unit;
   const latest = points.findLastIndex((p) => p.amount !== null && (props.quiz || p.amount > 0));
-  const index = hover ?? Math.max(0, latest);
+  const index = Math.min(hover ?? Math.max(0, latest), points.length - 1);
   const item = points[index] ?? points[0];
   const summary = (p: typeof item) =>
     p.from +
@@ -58,7 +62,8 @@ export function Timeline(props: Props) {
   const line = points.flatMap((p, i) =>
     p.amount === null ? [] : [[((i + 0.5) * 100) / points.length, 100 - p.amount]],
   );
-  const rows = props.days.filter((d) => !props.quiz || d.quizzes).reverse();
+  const rows = useMemo(() => days.filter((d) => !quiz || d.quizzes).reverse(), [days, quiz]);
+  const offset = start < rows.length ? start : 0;
   return (
     <div className="min-w-0 space-y-4">
       {!props.quiz && (
@@ -89,8 +94,28 @@ export function Timeline(props: Props) {
       ) : (
         <>
           <figure aria-label={labels[metric] + " by date"} className="space-y-2">
-            <figcaption className="min-h-5 text-sm font-medium tabular-nums" aria-live="polite">
-              {summary(item)}
+            <figcaption className="flex min-h-11 items-center justify-between gap-2 text-sm font-medium tabular-nums">
+              <span aria-live="polite">{summary(item)}</span>
+              <span className="flex gap-1">
+                <Button
+                  size="icon"
+                  variant="outline"
+                  aria-label="Previous interval"
+                  disabled={index === 0}
+                  onClick={() => highlight(index - 1)}
+                >
+                  <ChevronLeft />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="outline"
+                  aria-label="Next interval"
+                  disabled={index === points.length - 1}
+                  onClick={() => highlight(index + 1)}
+                >
+                  <ChevronRight />
+                </Button>
+              </span>
             </figcaption>
             <div className="flex items-stretch gap-2">
               <div
@@ -162,45 +187,52 @@ export function Timeline(props: Props) {
             <summary className="cursor-pointer font-medium text-accent-foreground">
               Daily values
             </summary>
-            <table className="mt-3 w-full text-left tabular-nums">
-              <caption className="sr-only">Recorded days in reverse order</caption>
-              <thead>
-                <tr className="text-muted-foreground">
-                  <th>Date</th>
-                  {props.quiz ? (
-                    <>
-                      <th>Quizzes</th>
-                      <th>Average</th>
-                    </>
-                  ) : (
-                    <>
-                      <th>Time</th>
-                      <th>Sessions</th>
-                      <th>Reviews</th>
-                    </>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.slice(offset, offset + 10).map((d) => (
-                  <tr key={d.day} className="border-t">
-                    <td className="py-2">{d.day}</td>
+            <div
+              className="mt-3 overflow-x-auto"
+              role="region"
+              tabIndex={0}
+              aria-label="Daily values"
+            >
+              <table className="w-full min-w-80 text-left tabular-nums">
+                <caption className="sr-only">Recorded days in reverse order</caption>
+                <thead>
+                  <tr className="text-muted-foreground">
+                    <th>Date</th>
                     {props.quiz ? (
                       <>
-                        <td>{d.quizzes}</td>
-                        <td>{Math.round(d.points / d.quizzes)}%</td>
+                        <th>Quizzes</th>
+                        <th>Average</th>
                       </>
                     ) : (
                       <>
-                        <td>{duration(d.ms)}</td>
-                        <td>{d.sessions}</td>
-                        <td>{d.reviews}</td>
+                        <th>Time</th>
+                        <th>Sessions</th>
+                        <th>Reviews</th>
                       </>
                     )}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {rows.slice(offset, offset + 10).map((d) => (
+                    <tr key={d.day} className="border-t">
+                      <td className="py-2">{d.day}</td>
+                      {props.quiz ? (
+                        <>
+                          <td>{d.quizzes}</td>
+                          <td>{Math.round(d.points / d.quizzes)}%</td>
+                        </>
+                      ) : (
+                        <>
+                          <td>{duration(d.ms)}</td>
+                          <td>{d.sessions}</td>
+                          <td>{d.reviews}</td>
+                        </>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             {rows.length > 10 && (
               <div className="mt-2 flex justify-between">
                 <Button
