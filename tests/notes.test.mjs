@@ -28,6 +28,10 @@ let fault = "";
 const app = await startApp({
   gemini: async (payload) => {
     calls.push(payload);
+    assert.doesNotMatch(
+      JSON.stringify(payload.generationConfig.responseJsonSchema),
+      /"maxItems"|"maxLength"/,
+    );
     const input = JSON.parse(payload.contents[0].parts[0].text);
     if (fault === "timeout")
       return Response.json({ error: { message: "timeout" } }, { status: 408 });

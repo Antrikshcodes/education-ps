@@ -43,8 +43,20 @@ export function jsonConfig(
   systemInstruction: string,
   maxOutputTokens: number,
   abortSignal: AbortSignal,
+  compact = false,
 ): GenerateContentConfig {
-  const responseJsonSchema = z.toJSONSchema(schema, { io: "input" });
+  // Nested, bounded lists in notes can exceed Gemini's structured-output
+  // complexity limit. Keep every bound in the local Zod validation below.
+  const responseJsonSchema = z.toJSONSchema(schema, {
+    io: "input",
+    override({ jsonSchema }) {
+      if (!compact) return;
+      delete jsonSchema.minItems;
+      delete jsonSchema.maxItems;
+      delete jsonSchema.minLength;
+      delete jsonSchema.maxLength;
+    },
+  });
   delete responseJsonSchema.$schema;
   return {
     abortSignal,
@@ -113,7 +125,7 @@ export function createGemini(
         const result = await client.models.generateContent({
           model,
           contents: JSON.stringify(input),
-          config: jsonConfig(schema, system + repair, maxTokens, signal),
+          config: jsonConfig(schema, system + repair, maxTokens, signal, task === "notes"),
         });
         signal.throwIfAborted();
         const { text, complete } = readCandidate(result);
