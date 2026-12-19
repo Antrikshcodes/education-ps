@@ -177,7 +177,7 @@ export async function PersonalOverview() {
             detail={
               report
                 ? "Finish a timed session in the planner to track your study time."
-                : "Check the analytics migration and refresh."
+                : "Please refresh and try again."
             }
           />
         )}

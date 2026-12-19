@@ -51,7 +51,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/analyt
       />
       {!data ? (
         <Card className="p-5 text-sm" role="alert">
-          Analytics are unavailable. Check the database migration and refresh.
+          Analytics are unavailable. Please refresh and try again.
         </Card>
       ) : empty ? (
         <Card className="items-center gap-4 px-6 py-14 text-center">

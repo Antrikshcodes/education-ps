@@ -125,7 +125,7 @@ export function Generator({ documents, configured }: { documents: Source[]; conf
             </Button>
             <p role="status" className="text-xs font-normal text-muted-foreground">
               {!configured
-                ? "AI generation needs a server API key and model."
+                ? "AI generation is unavailable. You can still review saved decks."
                 : busy
                   ? "Checking answers against the PDF. Larger decks can take a few minutes."
                   : "Preview the cards before saving."}

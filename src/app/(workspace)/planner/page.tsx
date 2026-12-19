@@ -25,7 +25,7 @@ export default async function PlannerPage({ searchParams }: PageProps<"/planner"
         <div>
           <h1 className="text-3xl">Study planner</h1>
           <p role="alert" className="mt-4 text-sm">
-            Couldn’t load your calendar. Check the planner migrations and refresh.
+            Couldn’t load your calendar. Please refresh and try again.
           </p>
         </div>
       )}

@@ -163,7 +163,7 @@ export function QuizSetup({
           </Button>
           <p role="status" className="min-w-44 flex-1 text-xs leading-5 text-muted-foreground">
             {!configured
-              ? "Set ANTHROPIC_API_KEY and ANTHROPIC_MODEL on the server to enable generation."
+              ? "AI generation is unavailable. Please try again later or contact support."
               : busy
                 ? "Claude is preparing questions and checking supporting passages. Keep this page open."
                 : "Selected passages are sent to Claude. Your quiz is saved automatically when it’s ready."}

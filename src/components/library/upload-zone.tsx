@@ -28,6 +28,14 @@ function send(file: File, progress: (state: UploadState) => void) {
     };
     xhr.upload.onload = () => progress({ step: "processing" });
     xhr.onload = () => {
+      if (xhr.status === 413)
+        return reject(
+          new Error(
+            "This server cannot accept a PDF this large. Try splitting it into smaller files.",
+          ),
+        );
+      if (xhr.status === 401)
+        return reject(new Error("Your session expired. Sign in again to upload."));
       if (xhr.status === 201 && xhr.response?.document?.id) resolve(xhr.response.document);
       else
         reject(
@@ -72,7 +80,10 @@ export function UploadZone() {
     } catch (error) {
       setState({
         step: "error",
-        message: error instanceof Error ? error.message : "Couldn’t read the file.",
+        message:
+          error instanceof Error && error.name === "Error"
+            ? error.message
+            : "Couldn’t read the file.",
       });
     } finally {
       router.refresh();

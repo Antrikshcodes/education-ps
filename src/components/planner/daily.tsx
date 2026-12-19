@@ -12,7 +12,7 @@ export function Daily({ data, open }: { data: Snapshot | null; open?: (id: strin
   if (!data)
     return (
       <Card className="p-5 text-sm" role="alert">
-        Planner unavailable. Check the database setup and refresh.
+        Planner unavailable. Please refresh and try again.
       </Card>
     );
   if (!zone)

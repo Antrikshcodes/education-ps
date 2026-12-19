@@ -7,7 +7,7 @@ export function Summary({ data }: { data: Overview | null }) {
   if (!data)
     return (
       <Card className="px-5 text-sm" role="alert">
-        Couldn’t load flashcards. Check the database setup and refresh.
+        Couldn’t load flashcards. Please refresh and try again.
       </Card>
     );
   const totals = data.decks.reduce(

@@ -26,7 +26,7 @@ export default async function AchievementsPage() {
       />
       {!data ? (
         <Card className="p-5 text-sm" role="alert">
-          Progress is unavailable. Check the rewards migration and refresh.
+          Progress is unavailable. Please refresh and try again.
         </Card>
       ) : (
         <div className="space-y-7">

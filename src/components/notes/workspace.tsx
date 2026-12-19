@@ -154,7 +154,7 @@ export function NotesWorkspace({ id, configured }: { id: string; configured: boo
           <p className="max-w-md text-xs leading-5 text-muted-foreground">
             {configured
               ? "Generating sends this PDF’s title and extracted text to Anthropic. Only saved versions stay in your library."
-              : "Generation is unavailable. Set ANTHROPIC_API_KEY and ANTHROPIC_MODEL on the server and restart Learnova. Saved notes remain available."}
+              : "AI generation is unavailable. Please try again later or contact support. Saved notes remain available."}
           </p>
         </div>
       </Card>

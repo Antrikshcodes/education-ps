@@ -5,12 +5,13 @@ import { ArrowUp, FileText, LoaderCircle, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { askTutor, lookup } from "@/lib/tutor/client";
 import type { Message, Pdf, Session } from "@/lib/tutor/types";
+import { HistoryPanel } from "./history";
+import { Question, Reply, Starters } from "./transcript";
+
 function tutorError(e: unknown) {
   if (e instanceof Error && e.name === "Error") return e.message;
   return "Connection interrupted. Check your conversation before trying again.";
 }
-import { HistoryPanel } from "./history";
-import { Question, Reply, Starters } from "./transcript";
 
 type Documents = { documents: Pdf[]; more: boolean };
 type Conversations = { sessions: Session[]; more: boolean };
