@@ -107,3 +107,104 @@ test("custom minutes use real durations and cannot pay twice after a goal change
   assert.equal(changed.xp.total, 80);
   await denied("select set_learning_goal('tasks',0,'UTC')", "22023");
 });
+test("scored quizzes, high scores, same-set retakes, topic evidence and quiz goals", async () => {
+  await scalar("set_learning_goal('questions',5,'UTC')");
+  const items = Array.from({ length: 5 }, () => ({
+    id: crypto.randomUUID(),
+    topic: "Light",
+    correct: 1,
+  }));
+  const attempt = (score, answers, qs = items) =>
+    db.query(
+      `insert into quiz_sessions(user_id,document_id,title,document_title,total_questions,settings,assessment,answers,submitted_at,score)
+ values($1,$2,'Quiz','Optics',5,'{}',$3,$4,case when $5::int is null then null else now() end,$5)`,
+      [a, doc, JSON.stringify(qs), JSON.stringify(answers), score],
+    );
+  await attempt(null, [1, 1, 1, 1, 1]);
+  await attempt(0, [null, null, null, null, null]);
+  assert.equal((await read()).xp.total, 0);
+  await attempt(5, [1, 1, 1, 1, 1]);
+  const { xp, achievements, goal } = await read();
+  assert.deepEqual(xp, { level: 2, total: 140, start: 100, next: 400 });
+  assert.equal(goal.done, 5);
+  assert.deepEqual(
+    achievements
+      .filter((x) => x.unlocked)
+      .map((x) => x.id)
+      .sort(),
+    ["perfect", "quiz", "topic"],
+  );
+  await attempt(5, [1, 1, 1, 1, 1], items.toReversed());
+  assert.deepEqual((await read()).xp, xp);
+  await attempt(
+    4,
+    [1, 1, 1, 1, 0],
+    items.map((x) => ({ ...x, id: crypto.randomUUID() })),
+  );
+  assert.equal((await read()).xp.total, 180);
+  await db.exec("delete from documents");
+  assert.equal((await read()).xp.total, 180);
+  assert.equal((await claim()).filter((x) => x.kind === "level").length, 1);
+});
+test("only a cleared deck pays session XP; stale ratings and cross-user actions fail", async () => {
+  await db.exec(`insert into flashcard_decks(id,user_id,document_id,title) values('${deck}','${a}','${doc}','Deck');
+ insert into flashcards(user_id,document_id,deck_id,id,front,back)
+ values('${a}','${doc}','${deck}','${card}','Front','Back'),
+ ('${a}','${doc}','${deck}',gen_random_uuid(),'Second','Answer');
+ set role authenticated`);
+  await scalar("set_learning_goal('reviews',2,'UTC')");
+  const rate = `select rate_flashcard('${deck}','${card}',0,'good')`;
+  await db.exec(`set request.jwt.claim.sub='${b}'`);
+  await denied(rate);
+  await db.exec(`set request.jwt.claim.sub='${a}'`);
+  await db.exec(rate);
+  assert.equal((await read()).xp.total, 10);
+  await denied(rate, "PT409");
+  await db.exec(`select rate_flashcard(deck_id,id,0,'easy') from flashcards where review_count=0`);
+  const { goal, xp } = await read();
+  assert.equal(goal.done, 2);
+  assert.equal(xp.total, 55);
+});
+test("RLS, private helpers, forbidden writes, nonnegative amounts and account deletion", async () => {
+  await sessions("select now()");
+  await denied("update xp_transactions set xp_amount=-1", "23514");
+  await db.exec("set role authenticated");
+  await scalar("set_learning_goal('tasks',3,'UTC')");
+  for (const table of ["xp_transactions", "learning_goals", "reward_notifications"]) {
+    await denied("insert into " + table + " default values");
+    await denied("delete from " + table);
+  }
+  await denied("update xp_transactions set xp_amount=500");
+  await denied("update xp_transactions set reference_id='days30'");
+  await denied(`select learnova_rewards.unlock('${a}',current_date)`);
+  await denied(`select learnova_rewards.credit('${a}','quiz','fake',current_date,now())`);
+  await db.exec(`set request.jwt.claim.sub='${b}'`);
+  for (const table of ["xp_transactions", "learning_goals", "reward_notifications"])
+    assert.deepEqual((await db.query("select * from " + table)).rows, []);
+  assert.equal((await read()).xp.total, 0);
+  assert.deepEqual(await claim(), []);
+  await db.exec("set role anon");
+  for (const sql of [
+    "learning_rewards()",
+    "claim_reward_notifications()",
+    "set_learning_goal('tasks',1,'UTC')",
+  ])
+    await denied("select " + sql);
+  await db.exec(`reset role;delete from auth.users where id='${a}'`);
+  assert.deepEqual((await db.query("select * from xp_transactions")).rows, []);
+});
+test("DST and planner timezone changes retain original activity dates and daily limits", async () => {
+  await db.exec("update study_plans set timezone='America/New_York'");
+  await sessions(
+    "values ('2025-03-09 04:59Z'::timestamptz),('2025-03-09 05:00Z'),('2025-03-10 04:00Z')",
+  );
+  await db.exec("update study_plans set timezone='UTC'");
+  assert.equal((await read()).streak.longest, 3);
+  await sessions("select now() from generate_series(1,14)");
+  assert.equal(
+    await scalar(
+      "(select sum(xp_amount) from xp_transactions where kind='session' and occurred_at=now())",
+    ),
+    240,
+  );
+});
