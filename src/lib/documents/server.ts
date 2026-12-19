@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { serverEnv, siteOrigin, supabaseConfig } from "@/lib/env.server";
-import { serverClient } from "@/lib/supabase/server";
+import { privateFetch, serverClient } from "@/lib/supabase/server";
 
 export const bucket = "learnova-documents";
 export const privateHeaders = {
@@ -43,14 +43,7 @@ export function documentWriter() {
   return createClient(config.url, key, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     global: {
-      fetch: (input, init) => {
-        const timeout = AbortSignal.timeout(30000);
-        return fetch(input, {
-          ...init,
-          cache: "no-store",
-          signal: init?.signal ? AbortSignal.any([timeout, init.signal]) : timeout,
-        });
-      },
+      fetch: privateFetch,
     },
   });
 }
