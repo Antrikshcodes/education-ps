@@ -2,9 +2,9 @@
 
 Learnova aims to help students turn their own course materials into a study routine. The planned workflow connects PDF readings to personalized notes, tutoring, recall practice and progress tracking.
 
-## Phase 10 scope
+## Phase 11 scope
 
-The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. Students can generate, save and reopen Claude study notes for their own processed PDFs. Students can also ask a document-grounded tutor questions and resume saved conversations. Students can generate quizzes, save drafts, submit for objective scoring and review source evidence. Students can also generate flashcard decks from PDFs, review due cards and track mastery. Personal plans connect subjects, deadlines, scheduled work and timed study sessions. Analytics combines timed activity, quiz results, flashcard reviews and planner goals into a private report.
+The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. Students can generate, save and reopen Claude study notes for their own processed PDFs. Students can also ask a document-grounded tutor questions and resume saved conversations. Students can generate quizzes, save drafts, submit for objective scoring and review source evidence. Students can also generate flashcard decks from PDFs, review due cards and track mastery. Personal plans connect subjects, deadlines, scheduled work and timed study sessions. Analytics combines timed activity, quiz results, flashcard reviews and planner goals into a private report. Students earn XP for verified activity, track streaks, choose daily goals and unlock personal achievements.
 
 | Route | Current behavior |
 | --- | --- |
@@ -14,13 +14,15 @@ The landing page is public. Workspace routes require a verified Supabase session
 | `/auth/callback` | Exchanges a confirmation or recovery code for a cookie-backed session |
 | `/reset-password` | Requires a verified session, validates matching passwords and requests global sign-out on success |
 | `/settings` | Signed-in email, editable profile name and local sign-out |
-| `/dashboard` | Account name, avatar or initials, recent and in-progress document summaries, recent quizzes, latest percentage, completed count, flashcard activity, daily study progress and seven-day analytics |
+| `/dashboard` | Account name, avatar or initials, recent and in-progress document summaries, recent quizzes, latest percentage, completed count, flashcard activity, daily study progress, seven-day analytics, XP, streak and recent achievements |
 | `/dashboard?preview=1` | Phase 2 sample dashboard with four statistics, two readings, shared checklist, materials and activity chart |
 | `/library`, `/library/[slug]` | Private PDF upload, paginated document list, text reader, download and confirmed delete. The five searchable sample readings stay separate. |
 | `/library/[slug]/notes` | Private notes workspace, four styles, topic navigation, page references and saved versions |
 | `/api/documents/[id]/notes` | Authenticated generation, saving and retrieval |
 | `/planner`, `/planner?task=<uuid>` | Personal calendar, plan creation, task details, daily study goals, scheduling and timer |
 | `/api/planner` | Authenticated snapshots, task changes, schedule proposals, confirmation and timer transitions |
+| `/achievements` | Private levels, streaks, daily progress, XP rules and sixteen milestones |
+| `/api/rewards` | Private progress, recurring goal preferences and notification claims |
 | `/analytics` | Private learning analytics, four date ranges, topic evidence and study insights |
 | `/api/analytics` | Read-only aggregated report for the authenticated account |
 | `/ai-tutor`, `/ai-tutor?document=<uuid>` | PDF selection, tutor history, conversation, source excerpts and follow-ups |
@@ -33,7 +35,7 @@ The landing page is public. Workspace routes require a verified Supabase session
 
 Use Control+K or Command+K to focus sample search. Enter opens the first match, the arrow keys move between results and Escape dismisses the list. Notifications and material actions open keyboard-accessible popovers.
 
-Sample checklist changes and notification state reset on refresh. Personal planner tasks and timers persist in Supabase.
+Sample checklist changes reset on refresh. Reward notifications persist in Supabase. Personal planner tasks and timers persist in Supabase.
 
 ## Local development
 
@@ -51,7 +53,7 @@ Open [the local application](http://localhost:3000). The landing page and automa
 ### Connect a Supabase project
 
 1. Choose a Supabase project. Enable email and password sign-in in Authentication. Enable email confirmation for verified addresses.
-2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. Skip every migration already applied. A project up to date with Phase 9 needs only migration thirteen. Review any local schema changes first.
+2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. Skip every migration already applied. A project up to date with Phase 10 needs only migration fourteen. Review any local schema changes first.
    - [20261218000100_learning_foundation.sql](supabase/migrations/20261218000100_learning_foundation.sql) creates the original tables, profile trigger and initial policies.
    - [20261219000100_profiles_and_study_records.sql](supabase/migrations/20261219000100_profiles_and_study_records.sql) upgrades the schema in one transaction. It renames `profiles.display_name` to `full_name`, renames `notes` to `study_notes`, and moves existing `tutor_messages` into `chat_messages` with one session per owner and document. Existing filenames are derived from paths. Unknown byte counts stay null. The old column and table names are retired, so coordinate the app and SQL upgrade.
    - [20261219000200_private_pdf_library.sql](supabase/migrations/20261219000200_private_pdf_library.sql) adds extraction fields, creates the private bucket, protects Storage and restricts document writes. Run this migration with a Supabase project administrator role that can create policies on `storage.objects`. Check Storage after applying it. The `learnova-documents` bucket should be private, accept only `application/pdf`, and have a limit of 20 MiB. The project-wide upload limit must also allow 20 MiB.
@@ -65,8 +67,9 @@ Open [the local application](http://localhost:3000). The landing page and automa
    - [20261219001000_planner_writes.sql](supabase/migrations/20261219001000_planner_writes.sql) adds the transactional write function and overlap checks.
    - [20261219001100_planner_context.sql](supabase/migrations/20261219001100_planner_context.sql) adds scheduling context and usage limits.
    - [20261219001200_learning_analytics.sql](supabase/migrations/20261219001200_learning_analytics.sql) adds owner-scoped aggregate functions and three partial indexes. No records need to be backfilled.
+   - [20261219001300_learning_rewards.sql](supabase/migrations/20261219001300_learning_rewards.sql) adds activity receipts, goals, notifications, private reward helpers, authenticated RPCs and a one-time history import.
 3. Under Authentication → URL Configuration, use `http://localhost:3000` as the development Site URL. Allow `http://localhost:3000/auth/callback` as an exact redirect URL. For deployment use the HTTPS app origin and its matching callback. Keep the standard Supabase confirmation URL in both signup and password recovery email templates.
-4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that all thirteen migrations succeeded.
+4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that all fourteen migrations succeeded.
 5. Visit `/signup` with a test account. Open the email in the same browser, change your profile name and reload. Sign out, open a protected reading URL, and sign in to check the return path. From sign-in, use **Forgot password?**, follow the latest link in the same browser, set a new password and sign back in. Use a separate browser session to check isolation with another account.
 
 | Variable | Purpose |
@@ -103,6 +106,7 @@ Next.js Proxy refreshes and verifies cookies via Supabase Auth, forwards replace
 | `flashcard_reviews`, `flashcard_usage` | Private rating events with before and after intervals, and a separate per-account generation counter |
 | `study_plans`, `planner_accounts` | Private courses, topics, goals, deadlines, availability, calendar revisions and generation quotas |
 | `study_tasks`, `study_sessions` | Owned scheduled tasks, priorities, status, timer state, active milliseconds and session history |
+| `xp_transactions`, `learning_goals`, `reward_notifications` | Private receipts and unlocks, recurring goals and claimed messages |
 | `quizzes`, `quiz_attempts` | Legacy question sets and attempts |
 
 Every table has RLS enabled. Anonymous clients have no grants. Authenticated users can read their own profile and edit only its name and avatar. Profile creation and deletion follow the Auth account lifecycle. The trigger uses a fixed search path and no public execute privileges. Metadata never grants permissions.
@@ -260,7 +264,7 @@ Apply migrations nine through twelve to a Phase 8 project before using the new p
 - Select **Add task** to schedule manually or **Generate schedule** for a draft. Inspect the proposed activities and use **Apply schedule** or **Discard**. The planner shows how many topics or moves could not fit.
 - Switch between Month, Week, Day and Agenda. The small-screen grid links dates to a compact agenda. Filter by date or status, then open an event to edit, change status, start the timer, request a different time or confirm deletion.
 - Use **Reschedule my plan** for missed tasks. The preview lists the original and replacement times. A manual edit is needed to change a task’s own deadline within the plan.
-- The dashboard and planner share a daily panel. Progress measures scheduled minutes assigned to completed tasks, excluding skipped tasks. Separately, the panel reports actual time from sessions finished that day. No streak is inferred.
+- The dashboard and planner share a daily panel. Progress measures scheduled minutes assigned to completed tasks, excluding skipped tasks. Separately, the panel reports actual time from sessions finished that day. The Phase 11 streak uses separate qualifying completion dates.
 
 **Private API and persistence**
 
@@ -339,6 +343,69 @@ Historical reports reflect retained records and current document labels. Deletin
 
 After the production build, run `node --test tests/analytics.test.mjs tests/analytics-db.test.mjs` or the full suite below. Local tests exercise PostgreSQL migrations, simulated account roles, the Next.js request handler, period boundaries, exclusions, deduplication, scores, mastery, goals, insights, error handling and account isolation. For hosted verification, use two test accounts, record a timed session, submit a quiz, review a card twice and compare all filters. Check keyboard interaction, small-screen layout, and that the other account stays empty.
 
+### XP, achievements and learning streaks
+
+**Phase 11 status** — Implemented in the app and migration. Apply migration fourteen to the existing Phase 10 database before deploying this version. Earlier projects need all missing migrations in timestamp order. Use the project administrator role and leave `learnova_rewards` outside the exposed API schemas. No new package, secret, scheduled job, model or external service is needed.
+
+**Using rewards**
+
+Open **Achievements** from the sidebar or personal dashboard. The gallery includes locked milestones, progress, XP values and unlock dates in the study timezone. The dashboard shows the last two unlocks alongside level, XP, streak and goal progress. The sample dashboard keeps its examples. Go to **Study Planner → Set daily goal** to change the recurring target. The original calendar panel continues to show planned minutes, session time and deadlines.
+
+**XP and eligibility**
+
+The private SQL functions `rates()` and `catalog()` centralize activity and milestone values. Change them through a new migration. Previous receipts retain their original values.
+
+| Activity | XP | Rule |
+| --- | ---: | --- |
+| Finished timer | 20 | At least five active minutes within the elapsed wall time, allowing one second of rounding tolerance |
+| Scheduled task | 10 | First completion of a plan-linked task, including completion by a timer |
+| Quiz | 25 | A server-scored submission with at least half the questions answered. Reshuffled retakes of the same question set count once per local date. |
+| Quiz bonus | 15 | At least 80% on the credited attempt |
+| Flashcard session | 15 | Clear a deck’s due queue via the scheduler, once per deck per local day. A single due rating advances reviews and streaks even while cards remain. |
+| Daily goal | 30 | First qualifying completion per local date, regardless of target changes |
+| Seven-day streak | 100 | Paid by the week milestone once. No separate duplicate bonus. |
+
+Sessions, tasks, quizzes and cleared decks each pay up to 12 times per local date. Additional events retain their eligible activity counts with zero base XP. Generating content, opening pages, browsing unscheduled cards, drafts and sample interactions earn nothing. Timers and tasks are distinct accomplishments. A finished timer can pay both when it also completes a task for the first time.
+
+**Levels and days**
+
+Total XP is the sum of nonnegative ledger amounts. Level = `1 + floor(sqrt(total XP / 100))`. Level L starts at `100 × (L − 1)²` and the next threshold is `100 × L²`. The progress bar shows XP above the current threshold divided by the width of that interval. XP carries forward. A transition records the highest level reached by that update.
+
+Each qualifying timer, task, quiz or due rating records the local date of completion. Use the first plan’s IANA timezone. Before creating a plan, choose a time zone when saving the first goal. Otherwise UTC applies. The first plan takes precedence for future activity. Existing dates stay fixed. The server groups distinct calendar dates into consecutive runs, including 23- and 25-hour days. Today’s run can end yesterday until the next local midnight. Missing a whole day resets the current run. Longest run, last date and total active days retain history even when moving west puts a recorded day ahead of today.
+
+**Goals and milestones**
+
+The default target sums today’s scheduled task minutes excluding skipped tasks. A reward counts first completions on the scheduled date. The calendar still shows all completed planned work, including work done early. Alternatively select 5–720 timed minutes, 1–12 completed tasks, 1–720 answered questions in qualifying attempts, or 1–720 due reviews. Targets repeat daily. Activity and a saved goal change trigger a check against persisted work. An empty schedule cannot earn the bonus. Reopening tasks or adjusting a target cannot pay a second bonus. The planner rechecks on saved changes, focus and date changes. Dashboard and gallery refresh on focus and day changes.
+
+| Group | Unlock conditions and one-time XP |
+| --- | --- |
+| Learning | First qualifying timer (10), quiz (10), due review (10), and first nonempty plan with all tasks completed (25) |
+| Consistency | Longest run of 3 (30), 7 (100), 14 (150) and 30 days (300) |
+| Performance | First perfect qualifying quiz (30), 5 quizzes (25), 10 quizzes (50) and 100 due ratings (60) |
+| Progress | One mastered topic (30), ten simultaneously mastered topics (150), ten hours (75) and fifty hours (250) in qualifying sessions |
+
+Mastery uses the Analytics threshold of at least five observations and 85% success, grouped by document and normalized topic. Use eligible quiz questions and each retained card’s latest rating, with Good and Easy counted as successful. Analytics can include more attempts and shorter sessions, and supports date filters. Editable topic scores are excluded. Earned milestones stay unlocked if later performance changes.
+
+**Database, access and delivery**
+
+Migration fourteen creates three RLS tables and a private function schema. After-write triggers read verified timer, task, quiz and rating rows, then serialize awards with a per-account transaction lock. The receipt, achievements and notifications commit or roll back with the learning action. The primary key on `(user_id, kind, reference_id)` enforces idempotency. An achievement receipt records its ID, award amount and unlock time. Progress, levels, streaks and goal totals are derived on the server.
+
+The three public RPCs use fixed search paths, require `auth.uid()` and have no user ID parameter. Clients have owner-only SELECT access, no table writes and no access to the internal award helpers. The Next.js handlers use the session client, private no-store responses, strict Zod schemas and the configured origin for changes. They accept no XP, level, streak or achievement ID.
+
+| Endpoint | Operation |
+| --- | --- |
+| GET `/api/rewards` | Calls `learning_rewards()` for the current snapshot without filters |
+| POST `/api/rewards` | JSON up to 1 KiB. Action `goal` accepts metric, integer target and zone, then calls `set_learning_goal`. Use target 1 as a placeholder for schedule mode. Goal saves have a two-second per-account cooldown. |
+| POST `/api/rewards` | Action `notifications` calls `claim_reward_notifications()`. It atomically claims unread events and returns the latest eight messages with freshness flags. |
+
+The header batches new milestone, streak, goal and level messages into one dismissible notice. Only the first claim can show an event as new. The bell keeps recent history. Interrupted delivery may leave a message in history without a toast. The migration imports retained qualifying records using the available timezone, checks today’s goal and awards eligible milestones at migration time. Past queue completions and past goals cannot be reconstructed. Imported messages start claimed.
+
+**Limits and verification**
+
+Deleting a source preserves earned activity receipts and XP. Deleting an account cascades to all three tables. The system cannot independently verify attention during a timer, a self-marked task or a self-rated card. Ledger totals and topic evidence can cost more as history grows. Test migration time on a staging copy before upgrading a large database.
+
+After the production build, run `node --test tests/rewards-db.test.mjs tests/rewards-api.test.mjs tests/routes.test.mjs` or the full suite. Local tests use PostgreSQL via PGlite and simulated Supabase roles, Auth and HTTP transport. Check two hosted accounts separately. Save a target, complete a timer, retry a completed task, retake a quiz and clear a deck. Verify the ledger, one daily bonus, one notification per event across tabs, and the second account’s isolation. Verify the mobile drawer, keyboard dismissal, narrow-screen gallery and a local date change.
+
 ### Verification
 
 Before committing, run the checks in order.
@@ -375,6 +442,7 @@ The workspace layout keeps sample checklist state in a small React context. Clie
 | `src/app/api/flashcards/`, `src/lib/flashcards/` | Validated commands, Claude generation, signed previews, queues and storage |
 | `src/components/flashcards/` | Generator, deck library, study controls, local dates and dashboard summary |
 | `src/app/api/analytics/`, `src/lib/analytics/` | Private report endpoint, schema, metric calculations and insights |
+| `src/app/api/rewards/`, `src/lib/rewards/`, `src/components/rewards/` | Progress, daily goals, notifications, validation and milestone display |
 | `src/components/analytics/` | Study totals, activity and score charts, deck progress and topic evidence |
 | `src/app/api/planner/`, `src/lib/planner/` | Commands, validation, dates, slot allocation, learning context, Claude drafts and storage |
 | `src/components/planner/` | Calendar, agenda, forms, review dialogs, daily panel, workspace and timer |
@@ -428,5 +496,6 @@ Vercel is the intended deployment target. Use this repository as the project roo
 8. **Flashcards and spaced repetition** — PDF-based generation, private decks, scheduled reviews and dashboard totals.
 9. **Smart study planner** — Personal calendars, task management, AI drafts, daily progress, rescheduling and timers.
 10. **Learning analytics** — Private time filters, activity charts, quiz performance, topic mastery, study goals and deterministic insights.
+11. **Learning motivation** — Personal XP, levels, streaks, achievements, goals and notifications.
 
 **Future release** — Accessibility review, integration tests, performance checks and Vercel deployment.
