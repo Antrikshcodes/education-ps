@@ -1,6 +1,6 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
-import { startApp, formFor } from "./app.mjs";
+import { startApp, formFor, modelResponse } from "./app.mjs";
 import { pdfFile } from "./pdf-fixture.mjs";
 
 const quote = "Heat flows from hot to cold.";
@@ -9,16 +9,14 @@ const decks = [],
 const uuid = () => crypto.randomUUID();
 let fault = "",
   calls = 0;
-async function claude(payload) {
+async function gemini(payload) {
   calls++;
-  assert.equal(payload.model, "fixture-model");
-  assert.match(payload.system, /untrusted/);
-  assert.equal(payload.output_config.format.type, "json_schema");
-  const { passages, prior } = JSON.parse(payload.messages[0].content);
+  assert.match(payload.systemInstruction.parts[0].text, /untrusted/);
+  const { passages, prior } = JSON.parse(payload.contents[0].parts[0].text);
   assert.equal(passages[0].text, quote);
   if (fault === "rate")
     return Response.json({ error: { message: "secret diagnostic" } }, { status: 429 });
-  const count = Number(payload.system.match(/exactly (\d+)/)[1]);
+  const count = Number(payload.systemInstruction.parts[0].text.match(/exactly (\d+)/)[1]);
   const cards = Array.from({ length: count }, (_, i) => ({
     front: "Heat transfer " + (prior.length + i),
     back: "Answer " + i,
@@ -28,13 +26,7 @@ async function claude(payload) {
     passage: 1,
     quote: fault === "quote" ? "made up evidence" : quote,
   }));
-  return Response.json({
-    type: "message",
-    role: "assistant",
-    content: [{ type: "text", text: fault === "malformed" ? "{" : JSON.stringify({ cards }) }],
-    stop_reason: "end_turn",
-    usage: { input_tokens: 1, output_tokens: 1 },
-  });
+  return modelResponse(fault === "malformed" ? "{" : JSON.stringify({ cards }));
 }
 async function flashcards(req, url, user) {
   const name = url.pathname.split("/").at(-1);
@@ -97,7 +89,7 @@ async function flashcards(req, url, user) {
   if (req.method === "DELETE") decks.splice(i, 1);
   return Response.json([{ id: deck.id }]);
 }
-const app = await startApp({ claude, flashcards });
+const app = await startApp({ gemini, flashcards });
 after(() => app.close());
 const { request, user, records } = app;
 const form = formFor((await request("/login")).html, { email: user.email, password: uuid() });
@@ -113,7 +105,7 @@ const upload = await request("/api/documents", {
 assert.equal(upload.status, 201);
 const document = JSON.parse(upload.html).document.id;
 const settings = { count: 10, kind: "question", difficulty: "medium", focus: "entire", topic: "" };
-const generate = { action: "generate", document, settings };
+const generate = { action: "generate", adultDemo: true, document, settings };
 const post = (data, auth = cookie, site = origin) =>
   request(url, {
     method: "POST",
@@ -129,6 +121,7 @@ const read = async (promise) => {
 
 test("flashcards require ownership, strict input and an authenticated same-origin request", async () => {
   assert.equal((await request(url)).status, 401);
+  assert.equal((await post({ ...generate, adultDemo: undefined })).status, 400);
   assert.equal((await post(generate, "")).status, 401);
   assert.equal((await post(generate, cookie, "https://foreign.invalid")).status, 403);
   const foreign = uuid();
@@ -178,12 +171,12 @@ test("50 cards use three batches, checked page numbers and tamper-resistant prev
 
 test("missing key, quota, provider failure and invalid generations save nothing", async () => {
   const size = decks.length;
-  const key = process.env.ANTHROPIC_API_KEY;
+  const key = process.env.GEMINI_API_KEY;
   try {
-    process.env.ANTHROPIC_API_KEY = "";
+    process.env.GEMINI_API_KEY = "";
     assert.equal((await post(generate)).status, 503);
   } finally {
-    process.env.ANTHROPIC_API_KEY = key;
+    process.env.GEMINI_API_KEY = key;
   }
   for (fault of ["limit", "rate", "quote", "malformed"]) {
     const before = calls;
@@ -212,7 +205,7 @@ test("protected reader, dashboard, library, due sessions and read-only browsing 
       .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "")
       .replaceAll("<!-- -->", "");
     assert.ok(!html.includes(process.env.SUPABASE_SERVICE_ROLE_KEY));
-    assert.ok(!html.includes(process.env.ANTHROPIC_API_KEY));
+    assert.ok(!html.includes(process.env.GEMINI_API_KEY));
     return html;
   }
   assert.ok((await page("/library/" + document)).includes("/flashcards?document=" + document));

@@ -1,6 +1,6 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { startApp, formFor } from "./app.mjs";
+import { startApp, formFor, modelResponse } from "./app.mjs";
 import { pdfFile } from "./pdf-fixture.mjs";
 
 const quote = "A graph has vertices and edges";
@@ -26,9 +26,9 @@ const guide = {
 const calls = [];
 let fault = "";
 const app = await startApp({
-  claude: async (payload) => {
+  gemini: async (payload) => {
     calls.push(payload);
-    const input = JSON.parse(payload.messages[0].content);
+    const input = JSON.parse(payload.contents[0].parts[0].text);
     if (fault === "timeout")
       return Response.json({ error: { message: "timeout" } }, { status: 408 });
     if (fault === "rate")
@@ -37,7 +37,7 @@ const app = await startApp({
     if (input.part) {
       const { page, text } = input.pages[0];
       answer = { evidence: [{ page, quote: text.slice(0, quote.length), point: "Evidence" }] };
-    } else if (payload.system.includes("pen-and-paper")) {
+    } else if (payload.systemInstruction.parts[0].text.includes("pen-and-paper")) {
       answer = {
         ...guide,
         shortQuestions: ["Define a graph."],
@@ -52,16 +52,10 @@ const app = await startApp({
         ? "{"
         : JSON.stringify(input.part ? answer : { guide: fault === "insufficient" ? null : answer });
     if (fault === "repair") fault = "";
-    return Response.json({
-      id: "msg_test",
-      type: "message",
-      role: "assistant",
-      content: [{ type: "text", text }],
-      model: payload.model,
-      stop_reason: "end_turn",
-      stop_sequence: null,
-      usage: { input_tokens: 1, output_tokens: 1 },
-    });
+    return modelResponse(
+      text,
+      fault === "blocked" ? "SAFETY" : fault === "truncated" ? "MAX_TOKENS" : "STOP",
+    );
   },
 });
 after(() => app.close());
@@ -82,7 +76,7 @@ assert.equal(upload.status, 201);
 const { id } = JSON.parse(upload.html).document;
 const endpoint = (doc) => "/api/documents/" + doc + "/notes";
 const url = endpoint(id);
-const generate = { action: "generate", style: "concise" };
+const generate = { action: "generate", adultDemo: true, style: "concise" };
 const save = { action: "save", style: "concise", notes: guide };
 const post = (body, doc = id, auth = cookie, site = origin) =>
   request(endpoint(doc), {
@@ -98,6 +92,7 @@ const read = async (response) => {
 };
 
 test("only the signed-in owner of a ready PDF can request notes", async () => {
+  assert.equal((await post({ ...generate, adultDemo: undefined })).status, 400);
   assert.equal((await post(generate, id, "")).status, 401);
   assert.equal((await request(url)).status, 401);
   assert.equal((await post(generate, id, cookie, "https://outside.invalid")).status, 403);
@@ -132,11 +127,11 @@ test("document links to the protected notes workspace and all styles render with
     "Saved notes",
   ])
     assert.ok(page.html.includes(label), label);
-  assert.ok(!page.html.includes(process.env.ANTHROPIC_API_KEY));
+  assert.ok(!page.html.includes(process.env.GEMINI_API_KEY));
   assert.ok(!page.html.includes(quote));
 });
 
-test("Claude receives only the owned source with style-specific instructions and structured output", async () => {
+test("Gemini receives only the owned source with style-specific instructions and structured output", async () => {
   for (const [style, hint] of Object.entries({
     concise: "short summary",
     detailed: "comprehensively",
@@ -147,10 +142,8 @@ test("Claude receives only the owned source with style-specific instructions and
     assert.equal(draft.style, style);
     assert.deepEqual(draft.notes.topics, [topic]);
     const last = calls.at(-1);
-    assert.equal(last.model, "fixture-model");
-    assert.equal(last.output_config.format.type, "json_schema");
-    assert.ok(last.system.includes(hint));
-    assert.equal(JSON.parse(last.messages[0].content).pages[1].text, quote);
+    assert.ok(last.systemInstruction.parts[0].text.includes(hint));
+    assert.equal(JSON.parse(last.contents[0].parts[0].text).pages[1].text, quote);
   }
   assert.equal(records.notes.length, 0);
 });
@@ -165,8 +158,8 @@ test("save, regenerate and reopen independent versions, including when generatio
     ["exam", "concise"],
   );
   assert.ok(!("content" in versions[0]));
-  const key = process.env.ANTHROPIC_API_KEY;
-  process.env.ANTHROPIC_API_KEY = "";
+  const key = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "";
   try {
     assert.deepEqual(await read(request(url + "?note=" + version.id, { cookie })), {
       style: "concise",
@@ -175,16 +168,16 @@ test("save, regenerate and reopen independent versions, including when generatio
     const result = await post(generate);
     assert.equal(result.status, 503);
     assert.match(result.html, /AI generation is unavailable/);
-    assert.doesNotMatch(result.html, /ANTHROPIC_API_KEY|ANTHROPIC_MODEL/);
+    assert.doesNotMatch(result.html, /GEMINI_API_KEY|GEMINI_MODEL/);
   } finally {
-    process.env.ANTHROPIC_API_KEY = key;
+    process.env.GEMINI_API_KEY = key;
   }
   const other = { ...records.notes[0], id: crypto.randomUUID(), user_id: crypto.randomUUID() };
   records.notes.push(other);
   assert.equal((await request(url + "?note=" + other.id, { cookie })).status, 404);
 });
 
-test("reject bad schema, duplicate topics, wrong quotes, and malformed Claude results without saving", async () => {
+test("reject bad schema, duplicate topics, wrong quotes, and malformed Gemini results without saving", async () => {
   const count = records.notes.length;
   assert.equal((await post({ ...save, notes: {} })).status, 400);
   assert.equal((await post({ ...save, notes: { ...guide, topics: [topic, topic] } })).status, 422);
@@ -199,6 +192,16 @@ test("reject bad schema, duplicate topics, wrong quotes, and malformed Claude re
   assert.deepEqual((await read(post(generate))).notes, guide);
   assert.equal(records.notes.length, count);
 });
+test("blocked and truncated candidates cannot be used even if the JSON looks valid", async () => {
+  const count = records.notes.length;
+  for (fault of ["blocked", "truncated"]) {
+    const before = calls.length;
+    assert.equal((await post(generate)).status, 422);
+    assert.equal(calls.length - before, fault === "blocked" ? 1 : 2);
+  }
+  fault = "";
+  assert.equal(records.notes.length, count);
+});
 test("insufficient evidence and timeouts leave no saved draft", async () => {
   const count = records.notes.length;
   fault = "insufficient";
@@ -210,7 +213,7 @@ test("insufficient evidence and timeouts leave no saved draft", async () => {
   assert.equal(records.notes.length, count);
   fault = "";
 });
-test("enforce account quota before calling Claude and redact provider errors", async () => {
+test("enforce account quota before calling Gemini and redact provider errors", async () => {
   const before = calls.length;
   records.limited = true;
   assert.equal((await post(generate)).status, 429);
@@ -223,7 +226,7 @@ test("enforce account quota before calling Claude and redact provider errors", a
   fault = "";
 });
 
-test("long PDFs use ordered evidence synthesis and over-limit text never reaches Claude", async () => {
+test("long PDFs use ordered evidence synthesis and over-limit text never reaches Gemini", async () => {
   const long = crypto.randomUUID();
   const row = {
     id: long,
@@ -236,7 +239,7 @@ test("long PDFs use ordered evidence synthesis and over-limit text never reaches
   const before = calls.length;
   await read(post(generate, long));
   assert.equal(calls.length - before, 3);
-  const input = JSON.parse(calls.at(-1).messages[0].content);
+  const input = JSON.parse(calls.at(-1).contents[0].parts[0].text);
   assert.deepEqual(
     input.summaries.map((s) => s.evidence[0].page),
     [1, 2],

@@ -52,7 +52,7 @@ async function tutor(req, url, user, records) {
   return Response.json(rows.slice(offset, offset + Number(p.get("limit") ?? 1000)));
 }
 
-function claude(body) {
+function gemini(body) {
   requests.push(body);
   if (fault === "rate")
     return Response.json({ error: { message: "private diagnostic" } }, { status: 429 });
@@ -65,24 +65,19 @@ function claude(body) {
   const payload = JSON.stringify({
     paragraphs: fault === "insufficient" ? [] : [piece, { ...piece, text: "Consider two masses." }],
   });
-  const events = [
-    { type: "message_start", message: { role: "assistant", content: [] } },
-    { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
-    ...payload.match(/.{1,7}/g).map((text) => ({
-      type: "content_block_delta",
-      index: 0,
-      delta: { type: "text_delta", text },
-    })),
-    { type: "content_block_stop", index: 0 },
-    { type: "message_delta", delta: { stop_reason: "end_turn" } },
-  ];
-  if (fault !== "interrupt") events.push({ type: "message_stop" });
-  return new Response(
-    events.map((e) => "event: " + e.type + "\ndata: " + JSON.stringify(e) + "\n\n").join(""),
-    { headers: { "content-type": "text/event-stream" } },
-  );
+  const events = payload.match(/.{1,7}/g).map((text, index, chunks) => ({
+    candidates: [
+      {
+        content: { role: "model", parts: [{ thought: true, text: "private thought" }, { text }] },
+        finishReason: index === chunks.length - 1 && fault !== "interrupt" ? "STOP" : undefined,
+      },
+    ],
+  }));
+  return new Response(events.map((e) => "data: " + JSON.stringify(e) + "\n\n").join(""), {
+    headers: { "content-type": "text/event-stream" },
+  });
 }
-const app = await startApp({ claude, tutor });
+const app = await startApp({ gemini, tutor });
 after(() => app.close());
 const { request, records, user } = app;
 const form = formFor((await request("/login")).html, { email: user.email, password: uuid() });
@@ -97,7 +92,13 @@ const uploaded = await request("/api/documents", {
 assert.equal(uploaded.status, 201);
 const doc = JSON.parse(uploaded.html).document.id;
 const url = "/api/tutor";
-const question = { document: doc, session: null, previous: null, question: "Explain gravity" };
+const question = {
+  adultDemo: true,
+  document: doc,
+  session: null,
+  previous: null,
+  question: "Explain gravity",
+};
 const ask = (extra = {}, auth = cookie, site = origin) =>
   request(url, {
     cookie: auth,
@@ -126,6 +127,7 @@ test("auth, origin, UUID, question and PDF ownership checks precede usage", asyn
   for (const extra of [
     { document: "bad" },
     { session: "bad" },
+    { adultDemo: false },
     { question: " " },
     { question: "x".repeat(2001) },
     { user_id: uuid() },
@@ -169,9 +171,7 @@ test("a real PDF yields a streamed, cited pair, a titled session and resumable f
     ["user", "assistant"],
   );
   assert.equal(previous.messages[1].content, answer.content);
-  assert.equal(requests[0].model, "fixture-model");
-  assert.equal(requests[0].stream, true);
-  assert.match(requests[0].system, /untrusted/);
+  assert.match(requests[0].systemInstruction.parts[0].text, /untrusted/);
   assert.equal((await ask({ session })).status, 409);
   const next = await events({
     session,
@@ -179,7 +179,7 @@ test("a real PDF yields a streamed, cited pair, a titled session and resumable f
     question: "Explain more simply.",
   });
   assert.equal(next.at(-1).session, session);
-  const input = JSON.parse(requests.at(-1).messages[0].content);
+  const input = JSON.parse(requests.at(-1).contents[0].parts[0].text);
   assert.equal(input.history.length, 2);
   assert.equal(input.history[0].content, question.question);
   assert.deepEqual(
@@ -199,12 +199,12 @@ test("a real PDF yields a streamed, cited pair, a titled session and resumable f
 
 test("missing credentials and account quota prevent network calls", async () => {
   const before = requests.length;
-  const key = process.env.ANTHROPIC_API_KEY;
+  const key = process.env.GEMINI_API_KEY;
   try {
-    process.env.ANTHROPIC_API_KEY = "";
+    process.env.GEMINI_API_KEY = "";
     assert.equal((await ask()).status, 503);
   } finally {
-    process.env.ANTHROPIC_API_KEY = key;
+    process.env.GEMINI_API_KEY = key;
   }
   fault = "quota";
   assert.equal((await ask()).status, 429);
@@ -253,16 +253,16 @@ test("ready PDF links to protected tutor controls without serializing the source
   ])
     assert.ok(page.html.includes(label), label);
   assert.ok(!page.html.includes(quote));
-  assert.ok(!page.html.includes(process.env.ANTHROPIC_API_KEY));
+  assert.ok(!page.html.includes(process.env.GEMINI_API_KEY));
   assert.ok(!page.html.includes(process.env.SUPABASE_SERVICE_ROLE_KEY));
-  const model = process.env.ANTHROPIC_MODEL;
+  const model = process.env.GEMINI_MODEL;
   try {
-    process.env.ANTHROPIC_MODEL = "";
+    process.env.GEMINI_MODEL = "";
     const missing = await request(path, { cookie });
     assert.match(missing.html, /Saved chats are still available/);
     assert.equal((await ask()).status, 503);
   } finally {
-    process.env.ANTHROPIC_MODEL = model;
+    process.env.GEMINI_MODEL = model;
   }
 });
 

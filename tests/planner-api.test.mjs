@@ -3,17 +3,15 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { setupSupabase } from "./postgres.mjs";
-import { startApp, formFor } from "./app.mjs";
+import { startApp, formFor, modelResponse } from "./app.mjs";
 const db = new PGlite();
 let clock = "2027-03-01T06:00:00Z";
 let fault = "",
   calls = 0;
-async function claude(payload) {
+async function gemini(payload) {
   calls++;
-  assert.equal(payload.model, "fixture-model");
-  assert.match(payload.system, /untrusted/);
-  assert.equal(payload.output_config.format.type, "json_schema");
-  const input = JSON.parse(payload.messages[0].content);
+  assert.match(payload.systemInstruction.parts[0].text, /untrusted/);
+  const input = JSON.parse(payload.contents[0].parts[0].text);
   assert.equal(input.eligible.length, 1);
   assert.equal(input.eligible[0].name, "Light");
   assert.equal(input.context.quizzes[0].percentage, 40);
@@ -28,13 +26,7 @@ async function claude(payload) {
     priority: "high",
   };
   if (fault === "date") item.scheduled_at = "2020-05-01";
-  return Response.json({
-    type: "message",
-    role: "assistant",
-    stop_reason: "end_turn",
-    content: [{ type: "text", text: JSON.stringify({ items: [item] }) }],
-    usage: { input_tokens: 100, output_tokens: 10 },
-  });
+  return modelResponse(JSON.stringify({ items: [item] }));
 }
 async function planner(req, name, user) {
   const args = await req.json();
@@ -57,7 +49,7 @@ async function planner(req, name, user) {
   if (name === "planner_snapshot") value.now = clock;
   return Response.json(value);
 }
-const app = await startApp({ planner, claude });
+const app = await startApp({ planner, gemini });
 after(async () => {
   await app.close();
   await db.close();
@@ -128,15 +120,16 @@ test("planner rejects untrusted origins, unsigned requests and forged owner IDs"
 test("production planner handles bad AI, builds a grounded preview and persists only reviewed activities", async () => {
   const state = await read(post(create));
   const id = state.plans[0].id;
-  const generate = { action: "generate", revision: 1, id };
+  const generate = { action: "generate", adultDemo: true, revision: 1, id };
   assert.equal((await post(create)).status, 409);
+  assert.equal((await post({ ...generate, adultDemo: undefined })).status, 400);
   assert.equal((await post({ ...generate, id: crypto.randomUUID() })).status, 422);
-  const key = process.env.ANTHROPIC_API_KEY;
+  const key = process.env.GEMINI_API_KEY;
   try {
-    process.env.ANTHROPIC_API_KEY = "";
+    process.env.GEMINI_API_KEY = "";
     assert.equal((await post(generate)).status, 503);
   } finally {
-    process.env.ANTHROPIC_API_KEY = key;
+    process.env.GEMINI_API_KEY = key;
   }
   fault = "rate";
   assert.equal((await post(generate)).status, 429);

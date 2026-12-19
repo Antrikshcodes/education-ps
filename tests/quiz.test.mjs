@@ -1,6 +1,6 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { startApp, formFor } from "./app.mjs";
+import { startApp, formFor, modelResponse } from "./app.mjs";
 import { pdfFile } from "./pdf-fixture.mjs";
 
 const quote = "A triangle has three sides";
@@ -8,12 +8,10 @@ const uuid = () => crypto.randomUUID();
 let fault = "",
   calls = 0;
 const app = await startApp({
-  claude: async (payload) => {
+  gemini: async (payload) => {
     calls++;
-    assert.equal(payload.model, "fixture-model");
-    assert.equal(payload.output_config.format.type, "json_schema");
-    assert.match(payload.system, /untrusted/);
-    const source = JSON.parse(payload.messages[0].content);
+    assert.match(payload.systemInstruction.parts[0].text, /untrusted/);
+    const source = JSON.parse(payload.contents[0].parts[0].text);
     assert.equal(source.passages[0].text, quote);
     if (fault === "rate")
       return Response.json({ error: { message: "private diagnostic" } }, { status: 429 });
@@ -29,13 +27,7 @@ const app = await startApp({
       quote: fault === "quote" ? "A made up quote" : quote,
     }));
     const text = fault === "bad" ? "{" : JSON.stringify({ questions });
-    return Response.json({
-      type: "message",
-      role: "assistant",
-      content: [{ type: "text", text }],
-      stop_reason: "end_turn",
-      usage: { input_tokens: 1, output_tokens: 2 },
-    });
+    return modelResponse(text);
   },
 });
 after(() => app.close());
@@ -62,7 +54,7 @@ const settings = {
   shuffleQuestions: false,
   shuffleOptions: false,
 };
-const generate = { action: "generate", document, settings };
+const generate = { action: "generate", adultDemo: true, document, settings };
 const post = (data, auth = cookie, site = origin) =>
   request(url, {
     method: "POST",
@@ -78,6 +70,7 @@ const read = async (promise) => {
 };
 
 test("require login, same origin, genuine ownership and strict quiz settings", async () => {
+  assert.equal((await post({ ...generate, adultDemo: undefined })).status, 400);
   assert.equal((await post(generate, "")).status, 401);
   assert.equal((await request(url)).status, 401);
   assert.equal((await post(generate, cookie, "https://outside.invalid")).status, 403);
@@ -97,7 +90,7 @@ test("require login, same origin, genuine ownership and strict quiz settings", a
   assert.equal(calls, 0);
 });
 
-test("generate, resume, submit only once, inspect the score, and retake without Claude", async () => {
+test("generate, resume, submit only once, inspect the score, and retake without Gemini", async () => {
   const { id } = await read(post(generate));
   const attempt = await read(get(id));
   assert.equal(attempt.questions.length, 5);
@@ -154,12 +147,12 @@ test("immediate feedback locks only checked items and shuffled choices preserve 
 
 test("missing credentials, usage limits, provider errors and invalid evidence cannot persist a quiz", async () => {
   const count = records.quizzes.length;
-  const key = process.env.ANTHROPIC_API_KEY;
+  const key = process.env.GEMINI_API_KEY;
   try {
-    process.env.ANTHROPIC_API_KEY = "";
+    process.env.GEMINI_API_KEY = "";
     assert.equal((await post(generate)).status, 503);
   } finally {
-    process.env.ANTHROPIC_API_KEY = key;
+    process.env.GEMINI_API_KEY = key;
   }
   records.limited = true;
   assert.equal((await post(generate)).status, 429);
@@ -202,7 +195,7 @@ test("protected runner withholds keys in HTML and RSC, then results and personal
   assert.match(runner.html, /Submit quiz/);
   for (const page of [history, runner]) {
     assert.doesNotMatch(page.html, /Private solution|three sides/);
-    assert.ok(!page.html.includes(process.env.ANTHROPIC_API_KEY));
+    assert.ok(!page.html.includes(process.env.GEMINI_API_KEY));
     assert.ok(!page.html.includes(process.env.SUPABASE_SERVICE_ROLE_KEY));
   }
   await read(post({ id, action: "submit", answers: [0, false, 0, false, 0], revision: 0 }));

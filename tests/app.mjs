@@ -6,9 +6,15 @@ import { Duplex } from "node:stream";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 
+export function modelResponse(text, finishReason = "STOP") {
+  return Response.json({
+    candidates: [{ content: { role: "model", parts: [{ text }] }, finishReason }],
+  });
+}
+
 // Run the production Next.js handler, including Proxy and Server Actions,
 // without listening on a port or connecting to a real Supabase project.
-export async function startApp({ claude, tutor, flashcards, planner, analytics, rewards } = {}) {
+export async function startApp({ gemini, tutor, flashcards, planner, analytics, rewards } = {}) {
   process.env.NODE_ENV = "production";
   process.env.NEXT_TELEMETRY_DISABLED = "1";
   process.env.SITE_URL = "http://localhost:3000";
@@ -31,17 +37,24 @@ export async function startApp({ claude, tutor, flashcards, planner, analytics, 
   const quizzes = quizService(records, user, issued);
   const notes = [];
   records.notes = notes;
-  if (claude) {
-    process.env.ANTHROPIC_API_KEY = randomUUID();
-    process.env.ANTHROPIC_MODEL = "fixture-model";
-  }
+  process.env.GEMINI_API_KEY = gemini ? randomUUID() : "";
+  process.env.GEMINI_MODEL = gemini ? "fixture-model" : "";
   const original = globalThis.fetch;
   globalThis.fetch = async (input, options) => {
     const req = new Request(input, options);
     const url = new URL(req.url);
-    if (claude && url.href === "https://api.anthropic.com/v1/messages") {
-      assert.ok(req.headers.get("authorization") === "Bearer " + process.env.ANTHROPIC_API_KEY);
-      return claude(await req.json());
+    if (gemini && url.origin === "https://generativelanguage.googleapis.com") {
+      const method = tutor ? "streamGenerateContent" : "generateContent";
+      assert.equal(url.pathname, "/v1/models/fixture-model:" + method);
+      if (tutor) assert.equal(url.searchParams.get("alt"), "sse");
+      assert.ok(!url.searchParams.has("key"));
+      assert.ok(req.headers.get("x-goog-api-key") === process.env.GEMINI_API_KEY);
+      const payload = await req.json();
+      assert.equal(payload.generationConfig.responseMimeType, "application/json");
+      assert.equal(payload.generationConfig.responseJsonSchema.type, "object");
+      assert.ok(payload.generationConfig.maxOutputTokens > 0);
+      assert.equal(payload.contents.length, 1);
+      return gemini(payload);
     }
     assert.equal(url.origin, "https://fixture.invalid");
     calls.push(url.pathname);
