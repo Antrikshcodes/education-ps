@@ -112,4 +112,22 @@ begin
 end;
 $$;
 
+
+-- Dates are frozen at acquisition. Local dates, rather than 24-hour intervals,
+-- remain adjacent through DST. Yesterday's run stays active until midnight.
+create function learnova_rewards.streak(u uuid,today date) returns jsonb
+language sql stable set search_path='' as $$
+  with days as (
+    select distinct activity_date d from public.xp_transactions
+    where user_id=u and kind in ('session','task','quiz','review') and activity_date<=today
+  ), runs as (
+    select max(d) last_day,count(*) length from (
+      select d,d-row_number() over(order by d)::integer as run from days
+    ) grouped group by run
+  )
+  select jsonb_build_object('current',coalesce(max(length) filter(where last_day>=today-1),0),
+    'longest',coalesce(max(length),0),'days',coalesce(sum(length),0),'last',max(last_day))
+  from runs
+$$;
+
 commit;
