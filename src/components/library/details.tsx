@@ -13,6 +13,7 @@ import { serverClient } from "@/lib/supabase/server";
 import { documentFields } from "@/lib/documents/pdf";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ReadingMarker } from "./reading-marker";
 import { DocumentInfo } from "./documents";
 import { DeleteDocument, RefreshLibrary } from "./controls";
 
@@ -90,7 +91,7 @@ export async function DocumentDetails({ id, page }: { id: string; page: number }
         <DeleteDocument id={id} title={item.title} detail />
       </div>
       {pages ? (
-        <Card className="p-6 sm:p-8">
+        <Card className="p-4 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-xl">Extracted text</h2>
             <span className="text-sm text-muted-foreground">
@@ -100,9 +101,12 @@ export async function DocumentDetails({ id, page }: { id: string; page: number }
           <p className="leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]">
             {pages[current - 1] || "No selectable text on this page."}
           </p>
+          {item.status === "ready" && item.page_count === pages.length && (
+            <ReadingMarker key={id + ":" + current} id={id} page={current} pages={pages.length} />
+          )}
           <nav
             aria-label="PDF pages"
-            className="flex justify-between gap-4 border-t pt-4 text-sm font-medium text-accent-foreground"
+            className="flex flex-wrap justify-between gap-4 border-t pt-4 [&_a]:py-2 text-sm font-medium text-accent-foreground"
           >
             {current > 1 && (
               <Link prefetch={false} href={`/library/${id}?page=${current - 1}`}>

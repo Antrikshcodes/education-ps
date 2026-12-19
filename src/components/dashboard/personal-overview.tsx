@@ -37,7 +37,13 @@ function EmptyPanel({
   );
 }
 
-type DocumentSummary = { id: string; title: string; progress: number; status: string };
+type DocumentSummary = {
+  id: string;
+  title: string;
+  progress: number;
+  reading_page: number | null;
+  status: string;
+};
 
 function DocumentPanel({ items, resume }: { items: DocumentSummary[] | null; resume: boolean }) {
   if (!items)
@@ -51,7 +57,7 @@ function DocumentPanel({ items, resume }: { items: DocumentSummary[] | null; res
       <EmptyPanel
         icon={BookOpen}
         title="Ready for your first reading?"
-        detail="Readings you start will appear here. Upload a PDF or open a sample in your library."
+        detail="Mark a page as read in your PDF to pick up where you left off."
       />
     ) : (
       <EmptyPanel
@@ -68,7 +74,11 @@ function DocumentPanel({ items, resume }: { items: DocumentSummary[] | null; res
           <li key={item.id} className="flex items-center gap-3 py-3">
             <Files aria-hidden="true" className="size-5 shrink-0 text-primary" />
             <Link
-              href={`/library/${item.id}`}
+              href={
+                resume && item.reading_page
+                  ? `/library/${item.id}?page=${item.reading_page}`
+                  : `/library/${item.id}`
+              }
               prefetch={false}
               className="min-w-0 flex-1 truncate text-sm font-medium hover:text-primary"
             >
@@ -87,10 +97,10 @@ function DocumentPanel({ items, resume }: { items: DocumentSummary[] | null; res
 export async function PersonalOverview() {
   const viewer = await requireViewer();
   const client = await serverClient("read");
-  const documents = () =>
+  const documents = (resume = false) =>
     client
       ?.from("documents")
-      .select("id,title,progress,status", { count: "exact" })
+      .select("id,title,progress,status,reading_page", resume ? {} : { count: "exact" })
       .eq("user_id", viewer.id);
   const [rewards, report, planner, flashcards, quizzes, recent, current] = await Promise.all([
     personalRewards(),
@@ -105,8 +115,9 @@ export async function PersonalOverview() {
       .order("created_at", { ascending: false })
       .limit(3),
     documents()?.order("created_at", { ascending: false }).limit(3),
-    documents()
-      ?.gt("progress", 0)
+    documents(true)
+      ?.eq("status", "ready")
+      .gt("progress", 0)
       .lt("progress", 100)
       .order("updated_at", { ascending: false })
       .limit(2),
