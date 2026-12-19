@@ -1,3 +1,4 @@
+import { readCommand } from "@/lib/ai/request";
 import { z } from "zod";
 import {
   authorize,
@@ -83,4 +84,20 @@ export async function DELETE(request: Request, context: Context) {
     );
   }
   return new Response(null, { status: 204, headers: privateHeaders });
+}
+const marker = z.strictObject({ page: z.int().min(1).max(500) });
+export async function PATCH(request: Request, context: Context) {
+  const access = await authorize(request);
+  if (access instanceof Response) return access;
+  const { id } = await context.params;
+  if (!z.uuid().safeParse(id).success) return problem("Invalid document ID.", 400);
+  const input = await readCommand(request, marker, 512, "Choose a valid page.");
+  if (input instanceof Response) return input;
+  const { data, error } = await access.client.rpc("mark_pdf_read", {
+    p_document: id,
+    p_page: input.page,
+  });
+  if (error) return problem("Couldn’t save your place. Try again.", 502);
+  if (data === null) return problem("Page unavailable. Refresh the document.", 404);
+  return Response.json({ progress: data }, { headers: privateHeaders });
 }
