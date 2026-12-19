@@ -298,3 +298,13 @@ test("document lookup failures do not masquerade as an empty library or expose d
     app.records.unavailable = false;
   }
 });
+test("auth, workspace and API responses block framing, sniffing and referrer leakage", async () => {
+  for (const path of ["/auth/callback?code=expired", "/login", "/dashboard", "/api/rewards"]) {
+    const { headers } = await request(path, session);
+    assert.equal(headers["x-content-type-options"], "nosniff", path);
+    assert.equal(headers["referrer-policy"], "no-referrer", path);
+    assert.match(headers["content-security-policy"], /frame-ancestors 'none'/);
+    assert.match(headers["content-security-policy"], /object-src 'none'/);
+    assert.equal(headers["x-powered-by"], undefined);
+  }
+});
