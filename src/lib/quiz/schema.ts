@@ -29,7 +29,12 @@ const choice = z.union([z.int().min(0).max(3), z.boolean()]);
 export const selections = z.array(choice.nullable()).min(5).max(20);
 const attempt = { id: z.uuid(), revision: z.int().nonnegative() };
 export const command = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("generate"), document: z.uuid(), settings: settingsSchema }),
+  z.strictObject({
+    action: z.literal("generate"),
+    adultDemo: z.literal(true),
+    document: z.uuid(),
+    settings: settingsSchema,
+  }),
   z.strictObject({ action: z.literal("retake"), id: z.uuid() }),
   z.strictObject({ action: z.literal("save"), ...attempt, answers: selections }),
   z.strictObject({ action: z.literal("submit"), ...attempt, answers: selections }),

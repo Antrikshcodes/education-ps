@@ -11,7 +11,7 @@ type Context = RouteContext<"/api/documents/[id]/notes">;
 const fields = "id,title,style,created_at";
 const json = (data: unknown) => Response.json(data, { headers: privateHeaders });
 const command = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("generate"), style: styleSchema }),
+  z.strictObject({ action: z.literal("generate"), adultDemo: z.literal(true), style: styleSchema }),
   z.strictObject({ action: z.literal("save"), style: styleSchema, notes: notesSchema }),
 ]);
 

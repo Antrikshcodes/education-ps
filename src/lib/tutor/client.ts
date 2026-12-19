@@ -15,7 +15,13 @@ export async function lookup<T>(query: Record<string, string>): Promise<T> {
 }
 
 export async function askTutor(
-  input: { document: string; session: string | null; previous: string | null; question: string },
+  input: {
+    adultDemo: true;
+    document: string;
+    session: string | null;
+    previous: string | null;
+    question: string;
+  },
   signal: AbortSignal,
   append: (text: string) => void,
 ) {

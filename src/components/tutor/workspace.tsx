@@ -1,4 +1,5 @@
 "use client";
+import { useAiDemo } from "@/components/ai-demo";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUp, FileText, LoaderCircle, Square } from "lucide-react";
@@ -19,6 +20,7 @@ type Transcript = { messages: Message[]; more: boolean };
 type Props = { library: Documents; pdf: Pdf; initial: Conversations; configured: boolean };
 
 export function TutorWorkspace({ library, pdf, initial, configured }: Props) {
+  const { adultDemo, confirmation } = useAiDemo();
   const router = useRouter();
   const [switching, navigate] = useTransition();
   const [docs, setDocs] = useState(library);
@@ -79,7 +81,7 @@ export function TutorWorkspace({ library, pdf, initial, configured }: Props) {
   }
 
   async function send(question: string) {
-    if (!question || !configured || locked || reload) return;
+    if (!question || !adultDemo || !configured || locked || reload) return;
     await run(async () => {
       const stop = new AbortController();
       controller.current = stop;
@@ -89,7 +91,13 @@ export function TutorWorkspace({ library, pdf, initial, configured }: Props) {
       scrollToEnd();
       try {
         const result = await askTutor(
-          { document, session: chat, previous: thread.messages.at(-1)?.id ?? null, question },
+          {
+            adultDemo,
+            document,
+            session: chat,
+            previous: thread.messages.at(-1)?.id ?? null,
+            question,
+          },
           stop.signal,
           (text) => {
             setPartial((prev) => (prev ? prev + "\n\n" + text : text));
@@ -249,7 +257,7 @@ export function TutorWorkspace({ library, pdf, initial, configured }: Props) {
                     size="sm"
                     variant="outline"
                     className="text-foreground"
-                    disabled={locked}
+                    disabled={locked || !adultDemo}
                     onClick={() => send(failed)}
                   >
                     Retry
@@ -273,6 +281,7 @@ export function TutorWorkspace({ library, pdf, initial, configured }: Props) {
                 Replies are temporarily unavailable. Saved chats are still available.
               </p>
             )}
+            {configured && confirmation}
             <form
               className="flex items-end gap-2 rounded-xl border border-input p-2 shadow-control focus-within:border-primary"
               onSubmit={(e) => {
@@ -315,7 +324,7 @@ export function TutorWorkspace({ library, pdf, initial, configured }: Props) {
                 <Button
                   type="submit"
                   size="icon"
-                  disabled={locked || !configured || !draft.trim() || !!reload}
+                  disabled={locked || !configured || !adultDemo || !draft.trim() || !!reload}
                   aria-label="Send question"
                 >
                   <ArrowUp />
@@ -323,7 +332,7 @@ export function TutorWorkspace({ library, pdf, initial, configured }: Props) {
               )}
             </form>
             <p className="text-center text-xs leading-5 text-muted-foreground">
-              Claude receives your question, recent context and selected PDF passages. Check
+              Gemini receives your question, recent context and selected PDF passages. Check
               important details against the source.
             </p>
           </div>

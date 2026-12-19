@@ -119,7 +119,7 @@ export const command = z.discriminatedUnion("action", [
     .refine((c) => c.event !== "start" || c.minutes !== undefined),
   z.strictObject({ action: z.literal("suggest"), revision, id: id.optional() }),
   z.strictObject({ action: z.literal("move"), revision, tasks: z.array(slot).min(1).max(100) }),
-  z.strictObject({ action: z.literal("generate"), revision, id }),
+  z.strictObject({ action: z.literal("generate"), adultDemo: z.literal(true), revision, id }),
 ]);
 export const outline = z.strictObject({
   items: z

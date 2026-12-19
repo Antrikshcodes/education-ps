@@ -1,4 +1,5 @@
 "use client";
+import { useAiDemo } from "@/components/ai-demo";
 import { useState, useEffect } from "react";
 import { CalendarDays, Plus, RefreshCw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ export function Workspace({
   requested?: string;
   rewards: Rewards | null;
 }) {
+  const { adultDemo, confirmation } = useAiDemo();
   const { data: saved, busy, error, clear, save, run } = usePlanner(initial);
   // Keep "today" and overdue filters current while a page stays open.
   // The server still rechecks the clock for every write.
@@ -87,11 +89,12 @@ export function Workspace({
     });
   }
   function preview(action: "generate" | "suggest", id?: string) {
+    if (action === "generate" && !adultDemo) return;
     setLoading(
       action === "generate" ? "Planning study and revision sessions…" : "Checking free time…",
     );
     void run<Omit<Preview, "action">>(
-      action === "generate" ? { action, id: id! } : { action, id },
+      action === "generate" ? { action, adultDemo: true, id: id! } : { action, id },
       (value) => {
         open({
           kind: "review",
@@ -155,7 +158,7 @@ export function Workspace({
           <h2 className="text-2xl">Plan your first week</h2>
           <p className="max-w-md text-sm leading-6 text-muted-foreground">
             Start with a subject, an exam or a goal. Choose your study hours, then build your own
-            schedule or ask Claude for a draft.
+            schedule or ask Gemini for a draft.
           </p>
           {create}
         </Card>
@@ -187,6 +190,7 @@ export function Workspace({
               </section>
               <section className="min-w-0 space-y-3">
                 <h2 className="text-xl">Study plans</h2>
+                {confirmation}
                 {data.plans.map((plan) => {
                   const tasks = data.tasks.filter(
                     (t) => t.plan_id === plan.id && t.status !== "skipped",
@@ -234,7 +238,7 @@ export function Workspace({
                       <div className="flex flex-wrap gap-2">
                         <Button
                           size="sm"
-                          disabled={busy}
+                          disabled={busy || !adultDemo}
                           onClick={() => preview("generate", plan.id)}
                         >
                           <Sparkles />
@@ -254,7 +258,7 @@ export function Workspace({
                 })}
                 <p className="text-xs leading-5 text-muted-foreground">
                   Generating a draft sends your goals and relevant study signals, including short
-                  note excerpts, to Claude. Review it before saving.
+                  note excerpts, to Gemini. Review it before saving.
                 </p>
               </section>
             </div>

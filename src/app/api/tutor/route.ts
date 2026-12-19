@@ -37,6 +37,7 @@ export async function GET(request: Request) {
 
 export const maxDuration = 100;
 const ask = z.strictObject({
+  adultDemo: z.literal(true),
   document: z.uuid(),
   session: z.uuid().nullable(),
   previous: z.uuid().nullable(),

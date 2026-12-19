@@ -1,4 +1,5 @@
 "use client";
+import { useAiDemo } from "@/components/ai-demo";
 
 import { useState } from "react";
 import { FileText, LoaderCircle, Sparkles } from "lucide-react";
@@ -33,6 +34,7 @@ export function QuizSetup({
   documents: { id: string; title: string }[];
   configured: boolean;
 }) {
+  const { adultDemo, confirmation } = useAiDemo();
   const [settings, change] = useState(defaults);
   const [document, select] = useState(documents[0].id);
   const { busy, error, run, startQuiz } = useQuizAction();
@@ -41,7 +43,8 @@ export function QuizSetup({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void run(() => startQuiz({ action: "generate", document, settings }));
+          if (!adultDemo) return;
+          void run(() => startQuiz({ action: "generate", adultDemo, document, settings }));
         }}
         className="space-y-5"
       >
@@ -156,8 +159,9 @@ export function QuizSetup({
             </p>
           )}
         </fieldset>
+        {configured && confirmation}
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={busy || !configured}>
+          <Button type="submit" disabled={busy || !configured || !adultDemo}>
             {busy ? <LoaderCircle className="motion-safe:animate-spin" /> : <Sparkles />}
             {busy ? "Generating quiz…" : "Generate quiz"}
           </Button>
@@ -165,8 +169,8 @@ export function QuizSetup({
             {!configured
               ? "AI generation is unavailable. Please try again later or contact support."
               : busy
-                ? "Claude is preparing questions and checking supporting passages. Keep this page open."
-                : "Selected passages are sent to Claude. Your quiz is saved automatically when it’s ready."}
+                ? "Gemini is preparing questions and checking supporting passages. Keep this page open."
+                : "Selected passages are sent to Gemini. Your quiz is saved automatically when it’s ready."}
           </p>
         </div>
         {error && (

@@ -1,4 +1,5 @@
 "use client";
+import { useAiDemo } from "@/components/ai-demo";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Layers, LoaderCircle } from "lucide-react";
@@ -14,12 +15,14 @@ const select =
   "mt-1.5 h-11 w-full rounded-lg border border-input bg-background px-3 font-normal shadow-control";
 
 export function Generator({ documents, configured }: { documents: Source[]; configured: boolean }) {
+  const { adultDemo, confirmation } = useAiDemo();
   const router = useRouter();
   const [draft, setDraft] = useState<Signed>();
   const [topic, setTopic] = useState(false);
   const { run, busy, error, transition, clearError } = useCardAction();
   function generate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!adultDemo) return;
     const form = new FormData(event.currentTarget);
     const settings = {
       count: Number(form.get("count")),
@@ -30,7 +33,12 @@ export function Generator({ documents, configured }: { documents: Source[]; conf
     };
     void run(async () =>
       setDraft(
-        await submit<Signed>({ action: "generate", document: form.get("document"), settings }),
+        await submit<Signed>({
+          action: "generate",
+          adultDemo,
+          document: form.get("document"),
+          settings,
+        }),
       ),
     );
   }
@@ -118,8 +126,9 @@ export function Generator({ documents, configured }: { documents: Source[]; conf
               />
             </label>
           )}
+          {configured && confirmation}
           <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-            <Button disabled={!configured || busy}>
+            <Button disabled={!configured || !adultDemo || busy}>
               {busy && <LoaderCircle className="animate-spin" />}
               {busy ? "Generating flashcards…" : "Generate flashcards"}
             </Button>
@@ -128,7 +137,7 @@ export function Generator({ documents, configured }: { documents: Source[]; conf
                 ? "AI generation is unavailable. You can still review saved decks."
                 : busy
                   ? "Checking answers against the PDF. Larger decks can take a few minutes."
-                  : "Preview the cards before saving."}
+                  : "Gemini receives selected PDF passages. Preview the cards before saving."}
             </p>
           </div>
         </fieldset>

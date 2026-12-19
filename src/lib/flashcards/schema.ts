@@ -45,7 +45,12 @@ const previewSchema = z.strictObject({
 });
 const rating = z.enum(["again", "hard", "good", "easy"]);
 export const command = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("generate"), document: z.uuid(), settings: settingsSchema }),
+  z.strictObject({
+    action: z.literal("generate"),
+    adultDemo: z.literal(true),
+    document: z.uuid(),
+    settings: settingsSchema,
+  }),
   z.strictObject({
     action: z.literal("save"),
     title,

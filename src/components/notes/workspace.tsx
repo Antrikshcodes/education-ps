@@ -1,4 +1,5 @@
 "use client";
+import { useAiDemo } from "@/components/ai-demo";
 import { requestJSON } from "@/lib/request";
 
 import { useEffect, useState } from "react";
@@ -37,6 +38,7 @@ function GenerationTime() {
 }
 
 export function NotesWorkspace({ id, configured }: { id: string; configured: boolean }) {
+  const { adultDemo, confirmation } = useAiDemo();
   const path = `/api/documents/${id}/notes`;
   const [style, setStyle] = useState<Style>("concise");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -86,10 +88,11 @@ export function NotesWorkspace({ id, configured }: { id: string; configured: boo
   }
 
   function generate() {
+    if (!adultDemo) return;
     void run("Generating notes", async () => {
       const next = await requestJSON<Draft>(
         path,
-        { action: "generate", style },
+        { action: "generate", adultDemo, style },
         { timeout: 190000 },
       );
       setDraft(next);
@@ -154,14 +157,15 @@ export function NotesWorkspace({ id, configured }: { id: string; configured: boo
             ))}
           </div>
         </fieldset>
+        {configured && confirmation}
         <div className="flex flex-wrap items-center gap-3">
-          <Button disabled={!!busy || !configured} onClick={generate}>
+          <Button disabled={!!busy || !configured || !adultDemo} onClick={generate}>
             {draft ? <RotateCw /> : <Sparkles />}
             {draft ? "Regenerate notes" : "Generate notes"}
           </Button>
           <p className="max-w-md text-xs leading-5 text-muted-foreground">
             {configured
-              ? "Generating sends this PDF’s title and extracted text to Anthropic. Only saved versions stay in your library."
+              ? "Generating sends this PDF’s title and extracted text to Google Gemini. Only saved versions stay in your library."
               : "AI generation is unavailable. Please try again later or contact support. Saved notes remain available."}
           </p>
         </div>
@@ -208,7 +212,7 @@ export function NotesWorkspace({ id, configured }: { id: string; configured: boo
             <div>
               {busy}…{" "}
               {busy === "Generating notes" &&
-                "Claude is reviewing the source. Longer PDFs may take a few minutes."}
+                "Gemini is reviewing the source. Longer PDFs may take a few minutes."}
             </div>
             {busy === "Generating notes" && <GenerationTime />}
           </div>
