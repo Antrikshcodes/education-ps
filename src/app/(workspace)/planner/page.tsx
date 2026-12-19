@@ -1,3 +1,4 @@
+import { personalRewards } from "@/lib/rewards/server";
 import { StudyPlan } from "@/components/dashboard/study-plan";
 import { Workspace } from "@/components/planner/workspace";
 import { snapshot } from "@/lib/planner/store";
@@ -6,7 +7,10 @@ import { serverClient } from "@/lib/supabase/server";
 export const metadata = { title: "Planner" };
 export default async function PlannerPage({ searchParams }: PageProps<"/planner">) {
   await requireViewer();
-  const data = await snapshot(await serverClient("read"));
+  const [data, rewards] = await Promise.all([
+    snapshot(await serverClient("read")),
+    personalRewards(),
+  ]);
   const { task } = await searchParams;
   return (
     <>
@@ -14,6 +18,7 @@ export default async function PlannerPage({ searchParams }: PageProps<"/planner"
         <Workspace
           key={data.revision}
           initial={data}
+          rewards={rewards}
           requested={typeof task === "string" ? task : undefined}
         />
       ) : (

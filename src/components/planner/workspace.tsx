@@ -8,6 +8,8 @@ import type { Snapshot } from "@/lib/planner/schema";
 import { local, overdue } from "@/lib/planner/time";
 import { Schedule } from "./calendar";
 import { Modal, dateLabel, nice, usePlanner, type Action } from "./controls";
+import { PersonalGoal } from "./goal";
+import type { Rewards } from "@/lib/rewards/schema";
 import { Daily } from "./daily";
 import { TaskDetails, Review, type Preview } from "./details";
 import { PlanForm } from "./plan-form";
@@ -19,7 +21,15 @@ type Panel =
   | { kind: "task"; planId?: string; date?: string }
   | { kind: "edit" | "detail"; id: string }
   | { kind: "review"; preview: Preview };
-export function Workspace({ initial, requested }: { initial: Snapshot; requested?: string }) {
+export function Workspace({
+  initial,
+  requested,
+  rewards,
+}: {
+  initial: Snapshot;
+  requested?: string;
+  rewards: Rewards | null;
+}) {
   const { data: saved, busy, error, clear, save, run } = usePlanner(initial);
   // Keep "today" and overdue filters current while a page stays open.
   // The server still rechecks the clock for every write.
@@ -136,6 +146,7 @@ export function Workspace({ initial, requested }: { initial: Snapshot; requested
           )}
         </div>
       )}
+      {rewards && <PersonalGoal initial={rewards} now={data.now} />}
       {!zone ? (
         <Card className="items-center gap-4 px-6 py-14 text-center">
           <span className="rounded-xl bg-accent p-3 text-primary">
