@@ -130,4 +130,55 @@ language sql stable set search_path='' as $$
   from runs
 $$;
 
+
+-- Keep the planner's scheduled minutes as the default. Only first completions
+-- on the scheduled day advance this reward. Other targets use the same ledger.
+create function learnova_rewards.goal(u uuid,d date,zone text) returns jsonb
+language plpgsql stable set search_path='' as $$
+declare
+  mode text;
+  needed integer;
+  done bigint;
+  earned boolean;
+begin
+  select metric,target into mode,needed from public.learning_goals where user_id=u;
+  mode:=coalesce(mode,'schedule');
+  if mode='schedule' then
+    select coalesce(sum(t.duration_minutes),0),
+      coalesce(sum(t.duration_minutes) filter(where t.status='completed' and x.reference_id is not null),0)
+      into needed,done
+      from public.study_tasks t left join public.xp_transactions x
+        on x.user_id=t.user_id and x.kind='task' and x.reference_id=t.id::text and x.activity_date=d
+      where t.user_id=u and t.plan_id is not null and t.status<>'skipped'
+        and t.scheduled_at>=d::timestamp at time zone zone
+        and t.scheduled_at<(d+1)::timestamp at time zone zone;
+  else
+    select case mode
+      when 'minutes' then coalesce(sum(units) filter(where kind='session'),0)::bigint/60000
+      when 'questions' then coalesce(sum(units) filter(where kind='quiz'),0)
+      when 'reviews' then count(*) filter(where kind='review')
+      when 'tasks' then count(*) filter(where kind='task') end
+      into done from public.xp_transactions where user_id=u and activity_date=d;
+  end if;
+  select exists(select from public.xp_transactions where user_id=u and kind='goal'
+    and activity_date=d) into earned;
+  return jsonb_build_object('metric',mode,'target',needed,'done',done,'earned',earned);
+end;
+$$;
+
+create function learnova_rewards.check_goal(u uuid,d date,zone text) returns void
+language plpgsql set search_path='' as $$
+declare
+  g jsonb:=learnova_rewards.goal(u,d,zone);
+  key text:=to_char(d,'YYYY-MM-DD');
+begin
+  if (g->>'target')::int>0 and (g->>'done')::bigint>=(g->>'target')::int then
+    if learnova_rewards.credit(u,'goal',key,d,clock_timestamp()) then
+      insert into public.reward_notifications(user_id,kind,event_key,message)
+        values(u,'goal',key,'Daily goal complete · +'||(learnova_rewards.rates()->>'goal')||' XP');
+    end if;
+  end if;
+end;
+$$;
+
 commit;
