@@ -6,7 +6,10 @@ async function failure(res: Response) {
 }
 
 export async function lookup<T>(query: Record<string, string>): Promise<T> {
-  const response = await fetch("/api/tutor?" + new URLSearchParams(query), { cache: "no-store" });
+  const response = await fetch("/api/tutor?" + new URLSearchParams(query), {
+    cache: "no-store",
+    signal: AbortSignal.timeout(30000),
+  });
   if (!response.ok) throw await failure(response);
   return response.json();
 }
@@ -20,7 +23,7 @@ export async function askTutor(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
-    signal,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(110000)]),
   });
   if (!res.ok || !res.body) throw await failure(res);
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -33,9 +36,18 @@ export async function askTutor(
       const lines = buffer.split("\n");
       buffer = lines.pop() ?? "";
       for (const line of lines) {
-        const event: TurnEvent = JSON.parse(line);
+        let event: TurnEvent;
+        try {
+          event = JSON.parse(line);
+        } catch {
+          throw new Error("The reply was interrupted. Reopen your conversation to check it.");
+        }
+        if (!event || typeof event !== "object") throw new Error("Unexpected reply. Please retry.");
         if (event.type === "error") throw new Error(event.error);
-        if (event.type === "done") return event;
+        if (event.type === "done" && typeof event.session === "string" && event.session)
+          return event;
+        if (event.type !== "paragraph" || typeof event.text !== "string")
+          throw new Error("Unexpected reply. Please retry.");
         append(event.text);
       }
     }

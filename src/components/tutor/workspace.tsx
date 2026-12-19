@@ -5,6 +5,10 @@ import { ArrowUp, FileText, LoaderCircle, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { askTutor, lookup } from "@/lib/tutor/client";
 import type { Message, Pdf, Session } from "@/lib/tutor/types";
+function tutorError(e: unknown) {
+  if (e instanceof Error && e.name === "Error") return e.message;
+  return "Connection interrupted. Check your conversation before trying again.";
+}
 import { HistoryPanel } from "./history";
 import { Question, Reply, Starters } from "./transcript";
 
@@ -54,7 +58,7 @@ export function TutorWorkspace({ library, pdf, initial, configured }: Props) {
     try {
       await task();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong. Please retry.");
+      setError(tutorError(e));
     } finally {
       setBusy(false);
     }
@@ -115,9 +119,7 @@ export function TutorWorkspace({ library, pdf, initial, configured }: Props) {
         setError(
           stop.signal.aborted
             ? "Response stopped. Check history if the reply had already finished."
-            : e instanceof Error
-              ? e.message
-              : "Couldn’t get a response.",
+            : tutorError(e),
         );
       } finally {
         controller.current = null;
@@ -170,7 +172,7 @@ export function TutorWorkspace({ library, pdf, initial, configured }: Props) {
           </span>
         )}
       </div>
-      <div className="grid h-[calc(100dvh-17rem)] min-h-[30rem] grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-2xl border bg-card shadow-panel sm:h-[calc(100dvh-14rem)] lg:grid-cols-[14rem_minmax(0,1fr)] lg:grid-rows-1 xl:grid-cols-[16rem_minmax(0,1fr)]">
+      <div className="grid h-[calc(100dvh-17rem)] min-h-[36rem] sm:min-h-[30rem] grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-2xl border bg-card shadow-panel sm:h-[calc(100dvh-14rem)] lg:grid-cols-[14rem_minmax(0,1fr)] lg:grid-rows-1 xl:grid-cols-[16rem_minmax(0,1fr)]">
         <HistoryPanel
           sessions={history.sessions}
           selected={chat}
@@ -187,13 +189,14 @@ export function TutorWorkspace({ library, pdf, initial, configured }: Props) {
             })
           }
         />
-        <div className="flex min-h-0 min-w-0 flex-col">
+        <div className="flex min-h-0 min-w-0 flex-col overflow-y-auto">
           <div
             ref={feed}
             role="log"
             aria-label="Tutoring conversation"
             aria-live="polite"
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-7"
+            tabIndex={0}
+            className="min-h-32 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-7"
           >
             <div className="mx-auto max-w-3xl space-y-6">
               {thread.more && (
@@ -266,8 +269,7 @@ export function TutorWorkspace({ library, pdf, initial, configured }: Props) {
             )}
             {!configured && (
               <p className="text-sm text-muted-foreground">
-                To enable replies, set ANTHROPIC_API_KEY and ANTHROPIC_MODEL on the server and
-                restart Learnova. Saved chats are still available.
+                Replies are temporarily unavailable. You can still read saved conversations.
               </p>
             )}
             <form

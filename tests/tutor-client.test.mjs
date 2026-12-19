@@ -52,3 +52,15 @@ test("stopping a tutor fetch cancels the request and incomplete streams cannot s
     /interrupted/,
   );
 });
+test("malformed stream chunks never expose parser diagnostics or claim a saved chat", async (t) => {
+  const mock = t.mock.method(globalThis, "fetch", async () => new Response("private diagnostic\n"));
+  await assert.rejects(
+    askTutor(input, new AbortController().signal, () => assert.fail()),
+    /interrupted/,
+  );
+  mock.mock.mockImplementation(async () => new Response('{"type":"done"}\n'));
+  await assert.rejects(
+    askTutor(input, new AbortController().signal, () => assert.fail()),
+    /Unexpected reply/,
+  );
+});
