@@ -1,8 +1,10 @@
 # Learnova
 
-Learnova aims to help students turn their own course materials into a study routine. The planned workflow connects PDF readings to personalized notes, tutoring, recall practice and progress tracking.
+Learnova aims to help students turn their own course materials into a study routine. The workspace connects PDF readings to personalized notes, tutoring, recall practice and progress tracking.
 
-## Phase 11 scope
+## Phase 12 scope
+
+**Release status** — Implementation and local integration checks cover Phases 1–12. Hosted email, Supabase policies and Storage, live Claude output, browser layout and the deployment upload limit still need verification. No production deployment is part of this phase.
 
 The landing page is public. Workspace routes require a verified Supabase session. Students can upload a PDF, read page-wise text, download the original and delete it. The personal dashboard shows recent documents and the account’s document count. New accounts see empty states. The original dashboard is available through **View sample dashboard**. Its study plan, statistics and readings are examples. Students can generate, save and reopen Claude study notes for their own processed PDFs. Students can also ask a document-grounded tutor questions and resume saved conversations. Students can generate quizzes, save drafts, submit for objective scoring and review source evidence. Students can also generate flashcard decks from PDFs, review due cards and track mastery. Personal plans connect subjects, deadlines, scheduled work and timed study sessions. Analytics combines timed activity, quiz results, flashcard reviews and planner goals into a private report. Students earn XP for verified activity, track streaks, choose daily goals and unlock personal achievements.
 
@@ -17,6 +19,9 @@ The landing page is public. Workspace routes require a verified Supabase session
 | `/dashboard` | Account name, avatar or initials, recent and in-progress document summaries, recent quizzes, latest percentage, completed count, flashcard activity, daily study progress, seven-day analytics, XP, streak and recent achievements |
 | `/dashboard?preview=1` | Phase 2 sample dashboard with four statistics, two readings, shared checklist, materials and activity chart |
 | `/library`, `/library/[slug]` | Private PDF upload, paginated document list, text reader, download and confirmed delete. The five searchable sample readings stay separate. |
+| `/api/documents` | Authenticated PDF upload and extraction |
+| `/api/documents/search` | Owner-only POST for literal title and filename matches |
+| `/api/documents/[id]` | Signed download, reading marker update and confirmed deletion |
 | `/library/[slug]/notes` | Private notes workspace, four styles, topic navigation, page references and saved versions |
 | `/api/documents/[id]/notes` | Authenticated generation, saving and retrieval |
 | `/planner`, `/planner?task=<uuid>` | Personal calendar, plan creation, task details, daily study goals, scheduling and timer |
@@ -33,7 +38,7 @@ The landing page is public. Workspace routes require a verified Supabase session
 | `/flashcards/[deck]`, `/flashcards/due` | Deck study, unscheduled browsing and daily review across decks |
 | `/api/flashcards` | Private deck and queue retrieval, generation, saving, renaming, deletion and ratings |
 
-Use Control+K or Command+K to focus sample search. Enter opens the first match, the arrow keys move between results and Escape dismisses the list. Notifications and material actions open keyboard-accessible popovers.
+Use Control+K or Command+K to search the signed-in library. Personal PDFs appear before clearly labeled samples. Enter opens the first match, the arrow keys move between results and Escape dismisses the list. Notifications and material actions open keyboard-accessible popovers.
 
 Sample checklist changes reset on refresh. Reward notifications persist in Supabase. Personal planner tasks and timers persist in Supabase.
 
@@ -53,7 +58,7 @@ Open [the local application](http://localhost:3000). The landing page and automa
 ### Connect a Supabase project
 
 1. Choose a Supabase project. Enable email and password sign-in in Authentication. Enable email confirmation for verified addresses.
-2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. Skip every migration already applied. A project up to date with Phase 10 needs only migration fourteen. Review any local schema changes first.
+2. Apply the SQL files once in timestamp order using the Supabase SQL Editor as project administrator or a linked CLI migration workflow. Use one method. Skip every migration already applied. A Phase 11 project needs only migration fifteen. A Phase 10 project needs migrations fourteen and fifteen. Review any local schema changes first.
    - [20261218000100_learning_foundation.sql](supabase/migrations/20261218000100_learning_foundation.sql) creates the original tables, profile trigger and initial policies.
    - [20261219000100_profiles_and_study_records.sql](supabase/migrations/20261219000100_profiles_and_study_records.sql) upgrades the schema in one transaction. It renames `profiles.display_name` to `full_name`, renames `notes` to `study_notes`, and moves existing `tutor_messages` into `chat_messages` with one session per owner and document. Existing filenames are derived from paths. Unknown byte counts stay null. The old column and table names are retired, so coordinate the app and SQL upgrade.
    - [20261219000200_private_pdf_library.sql](supabase/migrations/20261219000200_private_pdf_library.sql) adds extraction fields, creates the private bucket, protects Storage and restricts document writes. Run this migration with a Supabase project administrator role that can create policies on `storage.objects`. Check Storage after applying it. The `learnova-documents` bucket should be private, accept only `application/pdf`, and have a limit of 20 MiB. The project-wide upload limit must also allow 20 MiB.
@@ -68,8 +73,9 @@ Open [the local application](http://localhost:3000). The landing page and automa
    - [20261219001100_planner_context.sql](supabase/migrations/20261219001100_planner_context.sql) adds scheduling context and usage limits.
    - [20261219001200_learning_analytics.sql](supabase/migrations/20261219001200_learning_analytics.sql) adds owner-scoped aggregate functions and three partial indexes. No records need to be backfilled.
    - [20261219001300_learning_rewards.sql](supabase/migrations/20261219001300_learning_rewards.sql) adds activity receipts, goals, notifications, private reward helpers, authenticated RPCs and a one-time history import.
+   - [20261219001400_library_reading.sql](supabase/migrations/20261219001400_library_reading.sql) adds a nullable next-page marker, its column grant and two owner-scoped RPCs. Apply before rolling out the new dashboard.
 3. Under Authentication → URL Configuration, use `http://localhost:3000` as the development Site URL. Allow `http://localhost:3000/auth/callback` as an exact redirect URL. For deployment use the HTTPS app origin and its matching callback. Keep the standard Supabase confirmation URL in both signup and password recovery email templates.
-4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that all fourteen migrations succeeded.
+4. Fill in `.env.local` from the table below and restart Next.js. Configure each deployed environment separately. Verify that the Supabase Data API exposes the public schema and that all fifteen migrations succeeded.
 5. Visit `/signup` with a test account. Open the email in the same browser, change your profile name and reload. Sign out, open a protected reading URL, and sign in to check the return path. From sign-in, use **Forgot password?**, follow the latest link in the same browser, set a new password and sign back in. Use a separate browser session to check isolation with another account.
 
 | Variable | Purpose |
@@ -118,11 +124,17 @@ Quiz results are server-scored practice data. User-editable message roles are un
 ### PDF ingestion and retrieval
 
 1. The dashboard upload button opens `/library`. The drop zone checks one PDF at a time, including its header. A raw same-origin POST to `/api/documents` sends the bytes as `application/pdf` with a percent-encoded original name in `X-PDF-Name`. The progress bar measures the transfer to Learnova. Processing includes private storage and text extraction.
-2. Each API handler verifies the session with Supabase Auth. POST and DELETE also require the exact configured site origin. Keep this route outside Proxy body buffering. The Node handler bounds the stream at 20 MiB (20,971,520 bytes), checks the name, extension, MIME type, PDF header and EOF marker, and generates a UUID. An original filename never becomes a storage path.
-3. Only the server writer can create or remove documents, write extraction fields or change bucket objects. It uses a separate client with no user cookie persistence. Its key bypasses RLS, so the route derives ownership from the verified account, scopes mutations by account and UUID and verifies the exact object path before deletion. Direct client updates to documents are limited to title, subject and progress. SELECT uses the existing owner policy. Storage SELECT additionally requires a matching owner and document row.
+2. Each API handler verifies the session with Supabase Auth. POST, PATCH and DELETE also require the exact configured site origin. Keep this route outside Proxy body buffering. The Node handler bounds the stream at 20 MiB (20,971,520 bytes), checks the name, extension, MIME type, PDF header and EOF marker, and generates a UUID. An original filename never becomes a storage path.
+3. Only the server writer can create or remove documents, write extraction fields or change bucket objects. It uses a separate client with no user cookie persistence. Its key bypasses RLS, so the route derives ownership from the verified account, scopes mutations by account and UUID and verifies the exact object path before deletion. Direct client updates to documents are limited to title, subject, progress and reading page. SELECT uses the existing owner policy. Storage SELECT additionally requires a matching owner and document row.
 4. The row starts as `pending`. The original goes to `learnova-documents/<user UUID>/<document UUID>/source.pdf` with no overwrite. After upload, status moves to `processing`. The server passes the bytes to an isolated Node worker running PDF.js. The worker visits pages sequentially without rendering, joins page text with a form-feed separator and writes the result back through the server. Success is `ready`. For future features, query the signed-in owner’s ready row by ID and split `extracted_text` on `"\f"` to recover page order, including blank pages. Never treat extracted text as trusted instructions.
 5. The library selects metadata only, 20 rows at a time. UUID detail routes load the owner’s extracted text and render one escaped page at a time. GET `/api/documents/[id]` redirects the verified owner to a 60-second signed download. Treat that link as private while valid. The sample reading slugs are unchanged.
 6. The confirmation dialog calls DELETE on the same endpoint. Storage removal comes first. A failed Storage call leaves the row intact. If the object is removed but the database write fails, retry deletion to clear the remaining row and related records. To remove an entire Auth account, delete its PDFs through this workflow first. PostgreSQL cascading deletes cannot remove Storage bytes.
+
+### Private search and reading progress
+
+The header waits 220 ms after typing, cancels superseded lookups and sends a same-origin POST with `{ "query": "optics" }`. This keeps search terms out of the URL. The server validates 1–80 characters and calls `search_documents`. It returns up to eight recent matches with ID, title and status. Search is case-insensitive and literal, including SQL wildcard characters. It does not search PDF body text.
+
+In the text reader, mark the current page as read. PATCH `/api/documents/[id]` takes only `{ "page": 2 }`. The invoker function `mark_pdf_read` updates a ready document for `auth.uid()` under RLS. It saves the next page and a percentage together. Marking the final page removes the reading from Continue Learning. The percentage alone cannot locate a page in a long file, so the dashboard uses the exact marker when available. Opening a document, searching or changing the marker never earns XP.
 
 **Failure handling and limits**
 
@@ -194,6 +206,8 @@ Scoring compares the submitted choices with the private key using strict equalit
 - A null `submitted_at` indicates a draft. Saving and submitting are conditional updates requiring the current revision and a null submission timestamp. Stale tabs and repeated submissions receive a conflict. Legacy summaries with null settings stay intact and outside the new history. Deleting the source PDF cascades to its attempts.
 
 **Limitations.** A verified quote proves that text exists in the source. It cannot guarantee a unique semantic answer or a correct interpretation. Long PDFs are sampled, so some topics can be missed. Topic focus uses keyword retrieval without a chapter index. Retakes are practice on previously seen questions.
+
+Additional regression tests use real Postgres behavior in PGlite to verify owner-only search, exact page markers on 500-page PDFs and a single planner completion across time, scheduled minutes, XP and streaks. Other tests check duplicate submissions, cancellation, deadlines, response headers and the production trace for the PDF worker, PDF.js resources and native canvas. The suite uses Node's test runner. There is no browser E2E runner in the repository.
 
 For live verification, use two test accounts. Generate a mixed quiz, save and resume, leave a question blank and submit. Check the percentage, source pages, history and dashboard. Try submitting twice, checking a locked answer again, opening the other account’s attempt and directly selecting the private columns with a regular user token. Verify rejection in each case. Check keyboard navigation and a narrow mobile display.
 
@@ -408,7 +422,7 @@ After the production build, run `node --test tests/rewards-db.test.mjs tests/rew
 
 ### Verification
 
-Before committing, run the checks in order.
+Run the checks in order. Build first before invoking the test suite because the route and deployment tests read production output.
 
 ```sh
 npm run lint
@@ -498,4 +512,6 @@ Vercel is the intended deployment target. Use this repository as the project roo
 10. **Learning analytics** — Private time filters, activity charts, quiz performance, topic mastery, study goals and deterministic insights.
 11. **Learning motivation** — Personal XP, levels, streaks, achievements, goals and notifications.
 
-**Future release** — Accessibility review, integration tests, performance checks and Vercel deployment.
+12. **Integration and deployment preparation** — Private search, reading resume, bounded requests, accessible loading and error states, responsive calendar, chart controls, image sizing, deferred notes viewer, regression tests and release checklist.
+
+**Pending release work** — Hosted and browser verification, then a separately authorized deployment.
