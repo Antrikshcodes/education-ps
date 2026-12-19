@@ -7,15 +7,6 @@ import { materials } from "@/lib/demo";
 export function Welcome({ preview }: { preview: boolean }) {
   return (
     <section className="relative isolate overflow-hidden rounded-[20px] border border-violet-200/70 bg-[#f0ebff]">
-      <Image
-        src="/campus.webp"
-        alt=""
-        width={1920}
-        height={640}
-        preload
-        unoptimized
-        className="absolute inset-y-0 right-0 -z-10 hidden h-full w-[62%] max-w-[660px] object-cover object-top-right [mask-image:linear-gradient(to_right,transparent,#000_48%)] sm:block sm:opacity-75 lg:opacity-100"
-      />
       <div className="px-5 pt-6 sm:px-7 sm:py-7 xl:px-9 xl:py-8">
         <h1 className="text-[30px] leading-tight font-[650] tracking-[-.045em] xl:text-[36px]">
           {preview ? "Sample dashboard" : "Welcome to Learnova"}
@@ -64,8 +55,9 @@ export function Welcome({ preview }: { preview: boolean }) {
         alt=""
         width={1920}
         height={640}
-        unoptimized
-        className="mt-1 h-auto w-full [mask-image:linear-gradient(to_bottom,transparent,#000_25%)] sm:hidden"
+        preload
+        sizes="(min-width: 1280px) 660px, (min-width: 640px) 60vw, 100vw"
+        className="mt-1 h-auto w-full [mask-image:linear-gradient(to_bottom,transparent,#000_25%)] sm:absolute sm:inset-y-0 sm:right-0 sm:-z-10 sm:mt-0 sm:h-full sm:w-[62%] sm:max-w-[660px] sm:object-cover sm:object-top-right sm:[mask-image:linear-gradient(to_right,transparent,#000_48%)] sm:opacity-75 lg:opacity-100"
       />
     </section>
   );

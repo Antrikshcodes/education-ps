@@ -67,7 +67,7 @@ export async function AuthPage({
             alt=""
             width={1536}
             height={1024}
-            unoptimized
+            sizes="(min-width: 1024px) 32rem, 1px"
             className="my-auto w-full mix-blend-multiply"
           />
         </aside>

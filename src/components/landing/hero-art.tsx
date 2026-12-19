@@ -18,7 +18,7 @@ export function HeroArt() {
         width={1536}
         height={1024}
         preload
-        unoptimized
+        sizes="(min-width: 1280px) 37rem, (min-width: 1024px) 45vw, (min-width: 640px) 35rem, 88vw"
         className="h-auto w-full mix-blend-multiply"
       />
     </motion.div>

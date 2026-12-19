@@ -7,7 +7,15 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { styles, styleSchema, type Draft, type Style, type Version } from "@/lib/notes/schema";
-import { NotesViewer } from "./viewer";
+import dynamic from "next/dynamic";
+
+const NotesViewer = dynamic(() => import("./viewer").then((module) => module.NotesViewer), {
+  loading: () => (
+    <p role="status" className="text-sm text-muted-foreground">
+      Opening notes…
+    </p>
+  ),
+});
 
 type HistoryPage = { versions: Version[]; more: boolean };
 type Activity = "Generating notes" | "Saving notes" | "Opening notes" | "Loading versions";
