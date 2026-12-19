@@ -447,4 +447,33 @@ $$;
 revoke all on function public.set_learning_goal(text,integer,text) from public,anon;
 grant execute on function public.set_learning_goal(text,integer,text) to authenticated;
 
+
+-- Claim atomically across tabs. Even if delivery is interrupted, the latest
+-- messages remain available in the bell and unlocks on the achievements page.
+create function public.claim_reward_notifications() returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare
+  u uuid:=auth.uid();
+begin
+  if u is null then raise insufficient_privilege; end if;
+  return (
+    with claimed as (
+      update public.reward_notifications set claimed_at=clock_timestamp()
+        where user_id=u and claimed_at is null returning kind,event_key
+    ), latest as (
+      select kind,event_key,message,created_at from public.reward_notifications
+        where user_id=u order by created_at desc,kind,event_key limit 8
+    )
+    select coalesce(jsonb_agg(jsonb_build_object('kind',l.kind,'message',l.message,
+      'fresh',c.event_key is not null,'at',l.created_at) order by l.created_at desc,l.kind,l.event_key),'[]')
+      from latest l left join claimed c using(kind,event_key)
+  );
+end;
+$$;
+revoke all on function public.claim_reward_notifications() from public,anon;
+grant execute on function public.claim_reward_notifications() to authenticated;
+
+revoke all on all functions in schema learnova_rewards from public,anon,authenticated,service_role;
+revoke all on all tables in schema learnova_rewards from public,anon,authenticated,service_role;
+
 commit;
