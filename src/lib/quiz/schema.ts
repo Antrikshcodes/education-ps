@@ -58,6 +58,19 @@ const question = z.strictObject({
   quote: line(240).min(6),
 });
 export const generated = z.strictObject({ questions: z.array(question).max(20) });
+export function quizOutput(settings: Settings) {
+  const { type, difficulty: level } = settings;
+  const item = question.extend({
+    type: type === "mixed" ? question.shape.type : z.enum([type]),
+    difficulty: level === "mixed" ? difficulty : z.enum([level]),
+    correct: type === "mixed" ? choice : type === "mcq" ? choice.options[0] : choice.options[1],
+    options:
+      type === "mixed"
+        ? question.shape.options
+        : question.shape.options.length(type === "mcq" ? 4 : 0),
+  });
+  return z.strictObject({ questions: z.array(item).max(settings.count) });
+}
 export const assessment = z
   .array(question.extend({ id: z.uuid(), page: z.int().positive().nullable() }))
   .min(5)

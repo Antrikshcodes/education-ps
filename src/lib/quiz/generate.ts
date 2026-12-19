@@ -3,7 +3,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { createGemini, GenerationError } from "@/lib/ai/gemini";
 import { sourcePages } from "@/lib/documents/pages";
 import { retrieve } from "@/lib/tutor/retrieve";
-import { generated, validSet, type PrivateQuestion, type Settings } from "./schema";
+import { quizOutput, validSet, type PrivateQuestion, type Settings } from "./schema";
 
 const focus = {
   entire: "Cover the whole reading, spreading questions across the available passages.",
@@ -40,9 +40,9 @@ export async function generateQuiz(
   const signal = AbortSignal.any([requestSignal, AbortSignal.timeout(155000)]);
   const ask = createGemini(signal, "quiz");
   const { questions } = await ask(
-    generated,
+    quizOutput(settings),
     instructions(settings),
-    { topic: settings.topic, passages },
+    { topic: settings.topic, passages: passages.map(({ id, text }) => ({ id, text })) },
     Math.min(6500, settings.count * 310 + 300),
     (result) => {
       const items = result.questions;

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generated, validSet, settingsSchema, command } from "../src/lib/quiz/schema.ts";
+import { generated, quizOutput, validSet, settingsSchema, command } from "../src/lib/quiz/schema.ts";
 import { evaluate, validAnswers, visibleQuestions, feedbackFor } from "../src/lib/quiz/scoring.ts";
 
 const settings = {
@@ -25,6 +25,19 @@ const questions = Array.from({ length: 5 }, (_, i) => ({
   explanation: "A private explanation",
 }));
 const items = questions.map((q) => ({ ...q, page: 1, id: crypto.randomUUID() }));
+
+test("single-type quiz schemas constrain answer types and option counts", () => {
+  for (const [type, sample, other] of [
+    ["mcq", questions[0], questions[1]],
+    ["boolean", questions[1], questions[0]],
+  ]) {
+    const schema = quizOutput({ ...settings, type, difficulty: sample.difficulty });
+    const accepted = (item) => schema.safeParse({ questions: [item] }).success;
+    assert.ok(accepted(sample));
+    for (const key of ["correct", "type", "options", "difficulty"])
+      assert.equal(accepted({ ...sample, [key]: other[key] }), false);
+  }
+});
 
 test("quiz settings, prompts, answer keys and options are strict", () => {
   assert.ok(settingsSchema.safeParse(settings).success);

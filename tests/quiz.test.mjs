@@ -13,6 +13,11 @@ const app = await startApp({
     assert.match(payload.systemInstruction.parts[0].text, /untrusted/);
     const source = JSON.parse(payload.contents[0].parts[0].text);
     assert.equal(source.passages[0].text, quote);
+    assert.deepEqual(Object.keys(source.passages[0]), ["id", "text"]);
+    const fields =
+      payload.generationConfig.responseJsonSchema.properties.questions.items.properties;
+    assert.deepEqual(fields.difficulty.enum, ["medium"]);
+    assert.deepEqual(fields.type.enum, ["mcq", "boolean"]);
     if (fault === "rate")
       return Response.json({ error: { message: "private diagnostic" } }, { status: 429 });
     const questions = Array.from({ length: 5 }, (_, i) => ({

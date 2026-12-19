@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { createGemini, GenerationError } from "@/lib/ai/gemini";
 import { sourcePages } from "@/lib/documents/pages";
 import { retrieve } from "@/lib/tutor/retrieve";
-import { batchSchema, validBatch, type Preview, type Settings } from "./schema";
+import { cardOutput, validBatch, type Preview, type Settings } from "./schema";
 
 const focus = {
   entire: "Cover the main ideas across the reading.",
@@ -49,9 +49,9 @@ export async function generateCards(
     const count = Math.ceil((settings.count - cards.length) / (batches - i));
     const prior = cards.map((card) => card.front);
     const { cards: batch } = await ask(
-      batchSchema,
+      cardOutput(settings, count),
       prompt(settings, count),
-      { topic: settings.topic, prior, passages },
+      { topic: settings.topic, prior, passages: passages.map(({ id, text }) => ({ id, text })) },
       300 + count * 240,
       (result) =>
         !result.cards.length ||

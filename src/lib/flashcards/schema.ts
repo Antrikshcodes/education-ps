@@ -34,6 +34,13 @@ const content = z.strictObject({
 export const batchSchema = z.strictObject({
   cards: z.array(content.extend({ passage: z.int().min(1).max(8) })).max(20),
 });
+export function cardOutput(settings: Settings, count: number) {
+  const item = batchSchema.shape.cards.element.extend({
+    kind: settings.kind === "mixed" ? kind : z.enum([settings.kind]),
+    difficulty: settings.difficulty === "mixed" ? difficulty : z.enum([settings.difficulty]),
+  });
+  return z.strictObject({ cards: z.array(item).max(count) });
+}
 const previewSchema = z.strictObject({
   id: z.uuid(),
   document: z.uuid(),

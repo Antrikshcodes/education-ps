@@ -14,6 +14,10 @@ async function gemini(payload) {
   assert.match(payload.systemInstruction.parts[0].text, /untrusted/);
   const { passages, prior } = JSON.parse(payload.contents[0].parts[0].text);
   assert.equal(passages[0].text, quote);
+  assert.deepEqual(Object.keys(passages[0]), ["id", "text"]);
+  const fields = payload.generationConfig.responseJsonSchema.properties.cards.items.properties;
+  assert.deepEqual(fields.kind.enum, ["question"]);
+  assert.deepEqual(fields.difficulty.enum, ["medium"]);
   if (fault === "rate")
     return Response.json({ error: { message: "secret diagnostic" } }, { status: 429 });
   const count = Number(payload.systemInstruction.parts[0].text.match(/exactly (\d+)/)[1]);
