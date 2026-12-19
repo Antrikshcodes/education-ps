@@ -181,4 +181,28 @@ begin
 end;
 $$;
 
+
+-- The metric key and threshold are the complete unlock condition.
+create function learnova_rewards.catalog() returns table(
+  id text,name text,description text,icon text,category text,metric text,target integer,reward integer
+) language sql immutable set search_path='' as $$
+  values
+    ('session','First study session','Finish a timer with at least five active minutes.','timer','Learning','sessions',1,10),
+    ('quiz','First quiz','Submit a quiz with at least half the questions answered.','quiz','Learning','quizzes',1,10),
+    ('review','First review','Rate a due flashcard.','cards','Learning','reviews',1,10),
+    ('plan','First study plan','Complete every scheduled task in a plan.','plan','Learning','plans',1,25),
+    ('days3','Three days in a row','Study on three consecutive days.','flame','Consistency','streak',3,30),
+    ('days7','One week strong','Study on seven consecutive days.','flame','Consistency','streak',7,100),
+    ('days14','Two weeks strong','Study on fourteen consecutive days.','flame','Consistency','streak',14,150),
+    ('days30','Thirty days strong','Study on thirty consecutive days.','flame','Consistency','streak',30,300),
+    ('perfect','Perfect score','Answer every question correctly on a qualifying quiz.','target','Performance','perfect',1,30),
+    ('quiz5','Five quizzes','Complete five qualifying quizzes.','quiz','Performance','quizzes',5,25),
+    ('quiz10','Ten quizzes','Complete ten qualifying quizzes.','quiz','Performance','quizzes',10,50),
+    ('review100','A hundred reviews','Record 100 scheduled flashcard ratings.','cards','Performance','reviews',100,60),
+    ('topic','First topic mastered','Reach 85% with at least five observations in one topic.','book','Progress','topics',1,30),
+    ('topic10','Ten topics mastered','Reach mastery in ten topics at once.','book','Progress','topics',10,150),
+    ('hours10','Ten hours studied','Accumulate ten hours in qualifying timers.','clock','Progress','minutes',600,75),
+    ('hours50','Fifty hours studied','Accumulate fifty hours in qualifying timers.','clock','Progress','minutes',3000,250)
+$$;
+
 commit;
