@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RefreshProgress } from "./refresh";
 import { ArrowUpRight, Award, Flame, Target } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import type { Goal, Rewards } from "@/lib/rewards/schema";
@@ -66,6 +67,7 @@ export function ProgressSummary({ data, compact = false }: { data: Rewards; comp
       className="grid items-center gap-5 p-5 sm:grid-cols-2 lg:gap-6 xl:grid-cols-[1.2fr_1fr_1fr_1fr]"
       aria-label="Learning progress"
     >
+      <RefreshProgress zone={data.zone} />
       <div className="min-w-0 space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-x-2">
           <h2 className="text-lg">Level {xp.level}</h2>
@@ -88,7 +90,7 @@ export function ProgressSummary({ data, compact = false }: { data: Rewards; comp
           {streak.current}-day streak
         </h3>
         <p className="text-xs leading-5 text-muted-foreground">
-          Best · {streak.longest} days{" "}
+          Best · {streak.longest} {streak.longest === 1 ? "day" : "days"}{" "}
           {streak.last === data.today
             ? " · Active today"
             : streak.current
@@ -97,7 +99,8 @@ export function ProgressSummary({ data, compact = false }: { data: Rewards; comp
         </p>
         {!compact && (
           <p className="text-xs text-muted-foreground">
-            {streak.days} active days · {streak.last ? "Last " + streak.last : "No activity yet"}
+            {streak.days} active {streak.days === 1 ? "day" : "days"} ·{" "}
+            {streak.last ? "Last " + streak.last : "No activity yet"}
           </p>
         )}
       </div>

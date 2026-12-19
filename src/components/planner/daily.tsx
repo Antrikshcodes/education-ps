@@ -20,7 +20,7 @@ export function Daily({ data, open }: { data: Snapshot | null; open?: (id: strin
       <Card className="grow items-center justify-center gap-2 p-5 text-center">
         <h3>Your day is open</h3>
         <p className="text-sm text-muted-foreground">
-          Create a plan to see your daily study goal and next session.
+          Create a plan to see your schedule and next session.
         </p>
         <Button asChild size="sm" variant="outline">
           <Link href="/planner">Create study plan</Link>
@@ -63,7 +63,7 @@ export function Daily({ data, open }: { data: Snapshot | null; open?: (id: strin
       <div
         className="h-1.5 rounded-full bg-accent"
         role="progressbar"
-        aria-label="Daily goal"
+        aria-label="Scheduled minutes completed"
         aria-valuenow={percent}
         aria-valuemax={100}
         aria-valuemin={0}
