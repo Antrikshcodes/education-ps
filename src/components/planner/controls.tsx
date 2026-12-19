@@ -1,4 +1,5 @@
 "use client";
+import { activitySaved } from "@/lib/rewards/client";
 import { useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
@@ -104,6 +105,7 @@ export function usePlanner(initial: Snapshot) {
   function save(action: Action, after?: (value: Snapshot) => void) {
     void run<Snapshot>(action, (result) => {
       setData(result);
+      activitySaved();
       after?.(result);
     });
   }

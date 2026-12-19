@@ -1,4 +1,5 @@
 "use client";
+import { activitySaved } from "@/lib/rewards/client";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Save } from "lucide-react";
@@ -41,7 +42,10 @@ export function Runner({ initial }: { initial: Attempt }) {
       setQuiz(next);
       setAnswers(next.answers);
       if (action === "save") router.push("/quizzes");
-      if (action === "submit") window.scrollTo({ top: 0 });
+      if (action === "submit") {
+        activitySaved();
+        window.scrollTo({ top: 0 });
+      }
     });
   }
   return (

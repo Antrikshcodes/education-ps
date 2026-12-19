@@ -1,4 +1,5 @@
 "use client";
+import { activitySaved } from "@/lib/rewards/client";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, RotateCw } from "lucide-react";
@@ -78,6 +79,7 @@ export function Study({ cards, browse, today, due, names }: Props) {
         expected: card.review_count,
         rating,
       });
+      activitySaved();
       setNext(saved.next);
       setRemaining(remaining.filter((item) => item.id !== card.id));
       flip(false);
